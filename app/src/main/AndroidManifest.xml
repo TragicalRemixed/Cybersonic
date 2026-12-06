@@ -1,6 +1,5 @@
-<!-- AndroidManifest.xml — v0.0.1 -->
-<!-- v0.0.1: removed missing ic_launcher icon + Material3 theme reference (Compose handles theming in code) -->
 <?xml version="1.0" encoding="utf-8"?>
+<!-- AndroidManifest.xml — v0.0.2 (v0.0.1 removed icon/theme refs; v0.0.2 fixed XML comment placement) -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
