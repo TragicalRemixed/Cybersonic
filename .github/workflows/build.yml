@@ -1,7 +1,5 @@
-# .github/workflows/build.yml — v0.0.3
-# v0.0.1: relaxed checkout fetch
-# v0.0.2: git config for SHA-256 repos
-# v0.0.3: full rewrite — fix YAML syntax error at line 12
+# .github/workflows/build.yml — v0.0.4
+# v0.0.4: manual git clone (actions/checkout@v4 cannot fetch SHA-256 repos)
 name: Build APK
 on:
   push:
@@ -11,14 +9,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Configure git for SHA-256 repo format
+      - name: Clone repo (SHA-256 capable)
         run: |
-          git config --global protocol.version 2
-          git config --global extensions.objectFormat sha256
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
+          git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_WORKSPACE"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
