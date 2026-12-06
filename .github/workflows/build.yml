@@ -1,4 +1,6 @@
-# v0.0.2 — relaxed checkout fetch (was: "couldn't find remote ref" exit 128)
+# .github/workflows/build.yml — v0.0.2
+# v0.0.1: relaxed checkout fetch
+# v0.0.2: configure git for SHA-256 repos (fixes "mismatched algorithms: client sha1; server sha256")
 name: Build APK
 on:
   push:
@@ -8,6 +10,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Configure git for SHA-256 repo format
+        run: |
+          git config --global protocol.version=2
+          git config --global extensions.objectFormat=sha256
       - uses: actions/checkout@v4
         with:
           ref: main
