@@ -1,3 +1,4 @@
+# v0.0.2 — relaxed checkout fetch (was: "couldn't find remote ref" exit 128)
 name: Build APK
 on:
   push:
@@ -8,6 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
