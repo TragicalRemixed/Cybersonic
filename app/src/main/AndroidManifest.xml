@@ -9,7 +9,6 @@
 
     <application
         android:label="Flamecast"
-        android:theme="@android:style/Theme.Material.NoTitleBar"
         android:enableOnBackInvokedCallback="true">
 
         <activity
