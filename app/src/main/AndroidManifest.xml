@@ -1,3 +1,5 @@
+<!-- AndroidManifest.xml — v0.0.1 -->
+<!-- v0.0.1: removed missing ic_launcher icon + Material3 theme reference (Compose handles theming in code) -->
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -8,8 +10,7 @@
 
     <application
         android:label="Flamecast"
-        android:icon="@mipmap/ic_launcher"
-        android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+        android:theme="@android:style/Theme.Material.NoTitleBar"
         android:enableOnBackInvokedCallback="true">
 
         <activity
@@ -23,7 +24,7 @@
         </activity>
 
         <service
-                      android:name=".playback.PlaybackService"
+            android:name=".playback.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
