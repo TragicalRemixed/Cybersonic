@@ -8,8 +8,8 @@ import androidx.compose.ui.unit.dp
 import com.flames.flamecast.data.ServerProfile
 
 /**
- * Two profiles suggested by default: the LAN IP and the Tailscale MagicDNS
- * name of the Mac mini M4 Pro. Swap host/port for your real values.
+ * Server profiles are entered at runtime via the settings form (Part 2).
+ * No defaults are baked into the code.
  *
  * NOTE: intentionally skeletal in Part 1 — full editable profile form
  * (name/url/user/password fields, add/delete/test connection via ping.view)
@@ -21,20 +21,14 @@ fun SettingsScreen(
     servers: com.flames.flamecast.data.ServersState,
     onSave: (List<ServerProfile>, Int) -> Unit,
 ) {
-    var editable by remember(servers) {
-        mutableStateOf(
-            servers.profiles.ifEmpty {
-                listOf(
-                    ServerProfile("Home LAN", "http://192.168.1.50:4533", "", ""),
-                    ServerProfile("Tailscale", "http://mac-mini-m4-pro.tailnet-name.ts.net:4533", "", ""),
-                )
-            }
-        )
-    }
+    var editable by remember(servers) { mutableStateOf(servers.profiles) }
     var active by remember(servers) { mutableIntStateOf(servers.activeIndex) }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Servers", style = MaterialTheme.typography.headlineSmall)
+        if (editable.isEmpty()) {
+            Text("No servers configured yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         editable.forEachIndexed { i, p ->
             ElevatedCard {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
