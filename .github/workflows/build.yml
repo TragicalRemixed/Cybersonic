@@ -1,6 +1,7 @@
-# .github/workflows/build.yml — v0.0.2
+# .github/workflows/build.yml — v0.0.3
 # v0.0.1: relaxed checkout fetch
-# v0.0.2: configure git for SHA-256 repos (fixes "mismatched algorithms: client sha1; server sha256")
+# v0.0.2: git config for SHA-256 repos
+# v0.0.3: full rewrite — fix YAML syntax error at line 12
 name: Build APK
 on:
   push:
@@ -9,6 +10,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    steps:
       - name: Configure git for SHA-256 repo format
         run: |
           git config --global protocol.version 2
