@@ -9,11 +9,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
       - name: Configure git for SHA-256 repo format
         run: |
-          git config --global protocol.version=2
-          git config --global extensions.objectFormat=sha256
+          git config --global protocol.version 2
+          git config --global extensions.objectFormat sha256
       - uses: actions/checkout@v4
         with:
           ref: main
