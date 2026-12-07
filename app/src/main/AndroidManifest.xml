@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AndroidManifest.xml — v0.0.2 (v0.0.1 removed icon/theme refs; v0.0.2 fixed XML comment placement) -->
+<!-- AndroidManifest.xml — v0.1.1 (v0.0.3 dropped theme; v0.1.1 allows cleartext for LAN/tailnet HTTP servers) -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -9,6 +9,7 @@
 
     <application
         android:label="Flamecast"
+        android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true">
 
         <activity
