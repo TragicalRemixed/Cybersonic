@@ -1,6 +1,12 @@
+// NowPlayingScreen.kt — v0.0.1
+// v0.0.1: fix icon imports (Icons.Filled.* are extension properties needing explicit imports)
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,13 +43,13 @@ fun NowPlayingBar(
             }
             IconButton(onClick = { controller?.togglePlayPause() }) {
                 Icon(
-                    if ((controller?.isPlaying ?: false)) androidx.compose.material.icons.Icons.Filled.Pause
-                    else androidx.compose.material.icons.Icons.Filled.PlayArrow,
+                    if (controller?.isPlaying == true) Icons.Filled.Pause
+                    else Icons.Filled.PlayArrow,
                     contentDescription = "Play/Pause",
                 )
             }
             IconButton(onClick = { controller?.seekToNextMediaItem() }) {
-                Icon(androidx.compose.material.icons.Icons.Filled.SkipNext, contentDescription = "Next")
+                Icon(Icons.Filled.SkipNext, contentDescription = "Next")
             }
         }
     }
