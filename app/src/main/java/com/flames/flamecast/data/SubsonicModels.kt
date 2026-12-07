@@ -1,6 +1,6 @@
-// SubsonicModels.kt — v0.0.2
-// v0.0.1: added missing Playlist data class
-// v0.0.2: clean repaste — previous copy got mangled near line 87 (brace corruption from phone paste)
+// SubsonicModels.kt — v0.1.1
+// v0.1.0 (was 0.0.2 repaste): clean file with Playlist class
+// v0.1.1: fix — Body.albums now maps to JSON key "albumList2" (getAlbumList2 response), library was parsing null
 package com.flames.flamecast.data
 
 import kotlinx.serialization.SerialName
@@ -17,7 +17,7 @@ data class SubsonicResponse(
         val error: Error? = null,
         val artists: ArtistsResult? = null,
         val album: Album? = null,
-        val albums: AlbumsList? = null,
+        @SerialName("albumList2") val albums: AlbumsList? = null,
         val searchResult3: SearchResult3? = null,
         val playlists: PlaylistsWrapper? = null,
         val playlist: PlaylistWithEntries? = null,
