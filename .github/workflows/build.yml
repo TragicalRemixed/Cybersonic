@@ -1,6 +1,6 @@
-# .github/workflows/build.yml — v0.0.5
-# v0.0.4: manual git clone (SHA-256 repo)
-# v0.0.5: drop gradlew wrapper — call system Gradle directly
+# .github/workflows/build.yml — v0.1.0
+# v0.0.5: drop gradlew wrapper
+# v0.1.0: FEATURE — signed release builds from repo Secrets (updates install over old versions)
 name: Build APK
 on:
   push:
@@ -20,10 +20,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/flamecast.jks
+      - name: Build signed release APK
+        env:
+          KEYSTORE_FILE: /tmp/flamecast.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: flamecast
+        run: gradle assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: flamecast-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: flamecast-release-apk
+          path: app/build/outputs/apk/release/*.apk
