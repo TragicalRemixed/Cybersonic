@@ -1,5 +1,6 @@
-// SubsonicModels.kt — v0.0.1
-// v0.0.1: added missing Playlist data class (was "Unresolved reference 'Playlist'")
+// SubsonicModels.kt — v0.0.2
+// v0.0.1: added missing Playlist data class
+// v0.0.2: clean repaste — previous copy got mangled near line 87 (brace corruption from phone paste)
 package com.flames.flamecast.data
 
 import kotlinx.serialization.SerialName
@@ -58,7 +59,12 @@ data class Playlist(
 )
 
 @Serializable
-data class Artist(val id: String, val name: String, val albumCount: Int = 0, val coverArt: String? = null)
+data class Artist(
+    val id: String,
+    val name: String,
+    val albumCount: Int = 0,
+    val coverArt: String? = null,
+)
 
 @Serializable
 data class Album(
@@ -84,4 +90,4 @@ data class Song(
     val coverArt: String? = null,
     val duration: Int = 0,
     val contentType: String? = null,
-)ll
+)
