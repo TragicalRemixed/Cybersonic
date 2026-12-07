@@ -1,6 +1,6 @@
-// SettingsScreen.kt — v0.1.1
-// v0.1.0: full editable server form (add/delete/ping/save)
-// v0.1.1: fix — replaced corrupted Name-field onValueChange (type inference + brace error)
+// SettingsScreen.kt — v0.1.2
+// v0.1.1: fix corrupted Name field
+// v0.1.2: fix — accept modifier param so caller can apply insets padding (content was hidden under status bar)
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.layout.*
@@ -27,6 +27,7 @@ fun SettingsScreen(
     onTest: (ServerProfile) -> Unit,
     onSave: (List<ServerProfile>, Int) -> Unit,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var editable by remember(servers) { mutableStateOf(servers.profiles.toList()) }
     var active by remember(servers) { mutableIntStateOf(servers.activeIndex) }
@@ -36,7 +37,7 @@ fun SettingsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
