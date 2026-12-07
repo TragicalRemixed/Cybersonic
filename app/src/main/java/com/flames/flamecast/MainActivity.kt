@@ -1,6 +1,6 @@
-// MainActivity.kt — v0.1.3
-// v0.1.2: change — cyberpunk colorScheme (perfect black bg)
-// v0.1.3: change — acid yellow primary, neon teal secondary/description text, crimson tertiary
+// MainActivity.kt — v0.2.0
+// v0.1.3: cyberpunk palette (yellow primary)
+// v0.2.0: FEATURE — album navigation + wired Now Playing (tap album → tracks → play)
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.flames.flamecast.data.Album
 import com.flames.flamecast.data.ServerRepository
 import com.flames.flamecast.ui.AppViewModel
+import com.flames.flamecast.ui.screens.AlbumDetailScreen
 import com.flames.flamecast.ui.screens.LibraryScreen
 import com.flames.flamecast.ui.screens.NowPlayingBar
 import com.flames.flamecast.ui.screens.SettingsScreen
@@ -76,48 +77,64 @@ class MainActivity : ComponentActivity() {
                 val state by vm.ui.collectAsState()
                 val servers = ServerRepository(applicationContext)
                 var showSettings by remember { mutableStateOf(false) }
+                var openAlbum by remember { mutableStateOf<Album?>(null) }
 
                 LaunchedEffect(Unit) { vm.loadLibrary() }
 
                 Scaffold(bottomBar = {
                     NowPlayingBar(
-                        controller = vm.controller,
-                        title = "Nothing playing",
-                        artist = null,
-                        coverUrl = null, // wired to controller metadata in Part 3
+                        nowPlaying = state.nowPlaying,
+                        onToggle = vm::togglePlayPause,
+                        onNext = vm::next,
                     )
                 }) { pad ->
-                    if (showSettings) {
-                        SettingsScreen(
-                            servers = state.servers,
-                            testMessage = state.testMessage,
-                            onTest = { profile -> vm.testServer(profile) },
-                            onSave = { profiles, active ->
-                                vm.saveServers(profiles, active)
-                                vm.loadLibrary()
-                                showSettings = false
-                            },
-                            onClose = { showSettings = false },
-                            modifier = Modifier.padding(pad),
-                        )
-                    } else {
-                        Column(Modifier.padding(pad)) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                IconButton(onClick = { showSettings = true }) {
-                                    Icon(Icons.Filled.Settings, contentDescription = "Settings")
-                                }
-                            }
-                            LibraryScreen(
-                                state = state,
-                                coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
-                                onAlbumClick = { _: Album ->
-                                    // TODO Part 3: album detail + enqueue tracks
+                    when {
+                        showSettings -> {
+                            SettingsScreen(
+                                servers = state.servers,
+                                testMessage = state.testMessage,
+                                onTest = { profile -> vm.testServer(profile) },
+                                onSave = { profiles, active ->
+                                    vm.saveServers(profiles, active)
+                                    vm.loadLibrary()
+                                    showSettings = false
                                 },
-                                onSearch = vm::search,
+                                onClose = { showSettings = false },
+                                modifier = Modifier.padding(pad),
                             )
+                        }
+                        openAlbum != null -> {
+                            val album = openAlbum!!
+                            AlbumDetailScreen(
+                                album = album,
+                                songs = state.albumSongs,
+                                isLoading = state.albumLoading,
+                                onBack = { openAlbum = null },
+                                onPlayTrack = { songs, startIndex ->
+                                    vm.playQueue(songs, startIndex)
+                                },
+                            )
+                        }
+                        else -> {
+                            Column(Modifier.padding(pad)) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    IconButton(onClick = { showSettings = true }) {
+                                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                                    }
+                                }
+                                LibraryScreen(
+                                    state = state,
+                                    coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
+                                    onAlbumClick = { album: Album ->
+                                        vm.loadAlbum(album.id)
+                                        openAlbum = album
+                                    },
+                                    onSearch = vm::search,
+                                )
+                            }
                         }
                     }
                 }
