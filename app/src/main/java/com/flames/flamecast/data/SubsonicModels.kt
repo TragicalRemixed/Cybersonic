@@ -1,6 +1,6 @@
-// SubsonicModels.kt — v0.1.1
-// v0.1.0 (was 0.0.2 repaste): clean file with Playlist class
-// v0.1.1: fix — Body.albums now maps to JSON key "albumList2" (getAlbumList2 response), library was parsing null
+// SubsonicModels.kt — v0.1.2
+// v0.1.1: fix albumList2 JSON key
+// v0.1.2: feature — Album gets nested song list (getAlbum returns the full tracklist inside the album object)
 package com.flames.flamecast.data
 
 import kotlinx.serialization.SerialName
@@ -76,6 +76,7 @@ data class Album(
     val songCount: Int = 0,
     val year: Int? = null,
     val duration: Int = 0,
+    val song: List<Song> = emptyList(),
 )
 
 @Serializable
