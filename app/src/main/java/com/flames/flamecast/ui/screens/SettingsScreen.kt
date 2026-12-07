@@ -1,6 +1,6 @@
-// SettingsScreen.kt — v0.1.0
-// v0.0.1: removed hardware-specific defaults
-// v0.1.0: FULL FEATURE — editable server form (name/url/user/password), add/delete, ping test, activate/save
+// SettingsScreen.kt — v0.1.1
+// v0.1.0: full editable server form (add/delete/ping/save)
+// v0.1.1: fix — replaced corrupted Name-field onValueChange (type inference + brace error)
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.layout.*
@@ -61,9 +61,10 @@ fun SettingsScreen(
                         RadioButton(selected = active == i, onClick = { active = i })
                         OutlinedTextField(
                             value = p.name,
-                            onValueChange = { update(i) { it.copy(name = it.name).let { p2 -> p2.copy(name = it.length.toString()).let { _ -> it } }.copy(name = "") }.let {} , // placeholder replaced below
+                            onValueChange = { v -> update(i) { it.copy(name = v) } },
                             label = { Text("Name") },
                             modifier = Modifier.weight(1f),
+                            singleLine = true,
                         )
                         IconButton(onClick = {
                             editable = editable.filterIndexed { idx, _ -> idx != i }
@@ -112,4 +113,4 @@ fun SettingsScreen(
             OutlinedButton(onClick = onClose) { Text("Close") }
         }
     }
-                            }
+}
