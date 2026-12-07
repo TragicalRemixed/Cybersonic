@@ -1,6 +1,6 @@
-// MainActivity.kt — v0.2.0
-// v0.1.3: cyberpunk palette (yellow primary)
-// v0.2.0: FEATURE — album navigation + wired Now Playing (tap album → tracks → play)
+// MainActivity.kt — v0.2.1
+// v0.2.0: feature — album navigation + wired Now Playing
+// v0.2.1: fix — album detail was ignoring insets padding; track 1 hid behind status bar
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -103,37 +103,37 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.padding(pad),
                             )
                         }
-                        openAlbum != null -> {
-                            val album = openAlbum!!
-                            AlbumDetailScreen(
-                                album = album,
-                                songs = state.albumSongs,
-                                isLoading = state.albumLoading,
-                                onBack = { openAlbum = null },
-                                onPlayTrack = { songs, startIndex ->
-                                    vm.playQueue(songs, startIndex)
-                                },
-                            )
-                        }
                         else -> {
                             Column(Modifier.padding(pad)) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    IconButton(onClick = { showSettings = true }) {
-                                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                                openAlbum?.let { album ->
+                                    AlbumDetailScreen(
+                                        album = album,
+                                        songs = state.albumSongs,
+                                        isLoading = state.albumLoading,
+                                        onBack = { openAlbum = null },
+                                        onPlayTrack = { songs, startIndex ->
+                                            vm.playQueue(songs, startIndex)
+                                        },
+                                    )
+                                } ?: run {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        IconButton(onClick = { showSettings = true }) {
+                                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                                        }
                                     }
+                                    LibraryScreen(
+                                        state = state,
+                                        coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
+                                        onAlbumClick = { album: Album ->
+                                            vm.loadAlbum(album.id)
+                                            openAlbum = album
+                                        },
+                                        onSearch = vm::search,
+                                    )
                                 }
-                                LibraryScreen(
-                                    state = state,
-                                    coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
-                                    onAlbumClick = { album: Album ->
-                                        vm.loadAlbum(album.id)
-                                        openAlbum = album
-                                    },
-                                    onSearch = vm::search,
-                                )
                             }
                         }
                     }
