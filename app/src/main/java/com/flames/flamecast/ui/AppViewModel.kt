@@ -1,12 +1,13 @@
-// AppViewModel.kt — v0.1.1
-// v0.1.0: feature — ping test (testServer + testMessage) ... edit was lost in transit
-// v0.1.1: full clean paste WITH testServer/testMessage included, no manual edits needed
+// AppViewModel.kt — v0.2.1
+// v0.2.0: feature — album detail, tap-to-play, live Now Playing (loadAlbum had placeholder, caught pre-paste)
+// v0.2.1: fix — loadAlbum actually reads the tracklist from getAlbum response
 package com.flames.flamecast.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -18,14 +19,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 
+data class NowPlaying(
+    val title: String = "Nothing playing",
+    val artist: String? = null,
+    val isPlaying: Boolean = false,
+)
+
 data class UiState(
     val servers: ServersState = ServersState(emptyList(), 0),
     val artists: List<Artist> = emptyList(),
     val recentAlbums: List<Album> = emptyList(),
     val searchResults: SubsonicResponse.Body.SearchResult3? = null,
+    val albumSongs: List<Song> = emptyList(),
+    val albumLoading: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
     val testMessage: String? = null,
+    val nowPlaying: NowPlaying = NowPlaying(),
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -53,6 +63,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val c = MediaController.Builder(getApplication(), token).buildAsync().await()
         MoreExecutors.directExecutor()
         controller = c
+
+        // Live Now Playing: reflect whatever the player does (queue advance, headset buttons, etc.)
+        val listener = object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                updateNowPlaying(mediaItem)
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                _ui.value = _ui.value.copy(nowPlaying = _ui.value.nowPlaying.copy(isPlaying = isPlaying))
+            }
+        }
+        c.addListener(listener)
+        updateNowPlaying(c.currentMediaItem)
+    }
+
+    private fun updateNowPlaying(item: MediaItem?) {
+        val md: MediaMetadata? = item?.mediaMetadata
+        _ui.value = _ui.value.copy(
+            nowPlaying = NowPlaying(
+                title = md?.title?.toString() ?: "Nothing playing",
+                artist = md?.artist?.toString(),
+                isPlaying = controller?.isPlaying ?: false,
+            )
+        )
     }
 
     private fun requireApi(): Pair<ServerProfile, SubsonicApi> {
@@ -70,7 +103,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val body = music.api(profile).ping().body
             _ui.value = _ui.value.copy(
                 testMessage = if (body.status == "ok") {
-                    "✓ Connected — Navidrome v${body.version ?: "?"}"
+                    "✓ Connected (Subsonic API v${body.version ?: "?"})"
                 } else {
                     "✗ Server says: ${body.error?.message ?: "auth failed"}"
                 }
@@ -94,6 +127,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun loadAlbum(albumId: String) = viewModelScope.launch {
+        val (_, api) = try { requireApi() } catch (e: Exception) { return@launch }
+        _ui.value = _ui.value.copy(albumLoading = true, albumSongs = emptyList())
+        try {
+            val songs = api.getAlbum(albumId).body.album?.song.orEmpty()
+            _ui.value = _ui.value.copy(albumSongs = songs, albumLoading = false)
+        } catch (_: Exception) {
+            _ui.value = _ui.value.copy(albumLoading = false)
+        }
+    }
+
     fun search(query: String) = viewModelScope.launch {
         if (query.isBlank()) { _ui.value = _ui.value.copy(searchResults = null); return@launch }
         val (_, api) = try { requireApi() } catch (e: Exception) { return@launch }
@@ -104,7 +148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Play a list of songs starting at index startIndex. Gapless by default. */
-    fun playQueue(profile: ServerProfile, songs: List<Song>, startIndex: Int = 0) {
+    fun playQueue(songs: List<Song>, startIndex: Int = 0) {
+        val profile = _ui.value.servers.active ?: return
         val items = songs.map { songToMediaItem(servers.streamUrl(profile, it.id), it) }
         controller?.run {
             setMediaItems(items, startIndex, 0)
@@ -113,8 +158,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun addToQueue(profile: ServerProfile, song: Song) {
-        controller?.addMediaItem(songToMediaItem(servers.streamUrl(profile, song.id), song))
+    fun togglePlayPause() {
+        controller?.run { if (isPlaying) pause() else play() }
+    }
+
+    fun next() {
+        controller?.seekToNextMediaItem()
     }
 
     override fun onCleared() {
