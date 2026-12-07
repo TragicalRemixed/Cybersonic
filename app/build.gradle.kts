@@ -1,3 +1,6 @@
+// app/build.gradle.kts — v0.3.0
+// v0.2.0: feature — kotlinx.serialization plugin (was listed as v0.2.0 in commit ledger)
+// v0.3.0: FEATURE — release signing from env vars; versionName 0.1.0, versionCode 2
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,13 +16,25 @@ android {
         applicationId = "com.flames.flamecast"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "0.1.0"
     }
+
+    signingConfigs {
+        create("release") {
+            // Filled from environment variables injected by CI (never hardcode secrets!)
+            storeFile = System.getenv("KEYSTORE_FILE")?.let { file(it) }
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS") ?: "flamecast"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     buildFeatures { compose = true }
@@ -49,8 +64,8 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines.guava)
+    implementation(libs.coil.compose)
 
     // Storage
     implementation(libs.datastore.preferences)
