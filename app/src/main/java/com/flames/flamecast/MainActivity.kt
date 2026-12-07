@@ -1,6 +1,6 @@
-// MainActivity.kt — v0.1.0
-// v0.0.0 birth
-// v0.1.0: FEATURE — settings screen wired in (gear toggle, save + reload, ping test)
+// MainActivity.kt — v0.1.1
+// v0.1.0: feature — settings screen wired in
+// v0.1.1: fix — apply Scaffold insets padding to SettingsScreen too (was hidden under status bar)
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.flames.flamecast.data.Album
-import com.flames.flamecast.data.ServerProfile
 import com.flames.flamecast.data.ServerRepository
 import com.flames.flamecast.ui.AppViewModel
 import com.flames.flamecast.ui.screens.LibraryScreen
@@ -63,6 +62,7 @@ class MainActivity : ComponentActivity() {
                                 showSettings = false
                             },
                             onClose = { showSettings = false },
+                            modifier = Modifier.padding(pad),
                         )
                     } else {
                         Column(Modifier.padding(pad)) {
