@@ -1,3 +1,5 @@
+// MusicRepository.kt — v0.0.1
+// v0.0.1: clean repaste (removed dead apiCache weirdness, explicit import of interceptor)
 package com.flames.flamecast.data
 
 import kotlinx.serialization.json.Json
@@ -9,7 +11,7 @@ import java.util.concurrent.TimeUnit
 
 class MusicRepository(private val servers: ServerRepository) {
 
-    var apiCache: Pair<ServerProfile, SubsonicApi>? = null
+    private var apiCache: Pair<ServerProfile, SubsonicApi>? = null
 
     fun api(profile: ServerProfile): SubsonicApi {
         apiCache?.let { (p, a) -> if (p == profile) return a }
@@ -29,8 +31,5 @@ class MusicRepository(private val servers: ServerRepository) {
 
     /** Authenticated cover URL for Coil. Token lives in the interceptor, so we append manually. */
     fun coverUrl(profile: ServerProfile, coverArtId: String?): String? =
-        servers.coverUrl(profile, coverArtId)?.let {
-            // TODO: swap to authenticated interceptor variant when we add user-agent token to image loader
-            it
-        }
+        servers.coverUrl(profile, coverArtId)
 }
