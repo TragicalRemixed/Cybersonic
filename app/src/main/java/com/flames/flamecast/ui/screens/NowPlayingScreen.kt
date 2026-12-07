@@ -1,5 +1,6 @@
-// NowPlayingScreen.kt — v0.0.1
-// v0.0.1: fix icon imports (Icons.Filled.* are extension properties needing explicit imports)
+// NowPlayingScreen.kt — v0.1.1
+// v0.0.1: fix icon imports
+// v0.1.1: feature — live metadata from NowPlaying state, wired play/pause buttons
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.layout.*
@@ -12,19 +13,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
-import androidx.media3.session.MediaController
+import com.flames.flamecast.ui.NowPlaying
 
 /**
- * Big square art, fat seek bar, three transport buttons. Nothing else
- * deserves pixels on this screen.
+ * Big square art, fat seek bar, three transport buttons — live version.
  */
 @Composable
 fun NowPlayingBar(
-    controller: MediaController?,
-    title: String,
-    artist: String?,
-    coverUrl: String?,
+    nowPlaying: NowPlaying,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
         Row(
@@ -32,27 +30,20 @@ fun NowPlayingBar(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (coverUrl != null) {
-                coil.compose.AsyncImage(model = coverUrl, contentDescription = null,
-                    modifier = Modifier.size(56.dp))
-            }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Text(artist ?: "", style = MaterialTheme.typography.bodySmall,
+                Text(nowPlaying.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(nowPlaying.artist ?: "", style = MaterialTheme.typography.bodySmall,
                      color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            IconButton(onClick = { controller?.togglePlayPause() }) {
+            IconButton(onClick = onToggle) {
                 Icon(
-                    if (controller?.isPlaying == true) Icons.Filled.Pause
-                    else Icons.Filled.PlayArrow,
+                    if (nowPlaying.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     contentDescription = "Play/Pause",
                 )
             }
-            IconButton(onClick = { controller?.seekToNextMediaItem() }) {
+            IconButton(onClick = onNext) {
                 Icon(Icons.Filled.SkipNext, contentDescription = "Next")
             }
         }
     }
 }
-
-private fun Player.togglePlayPause() = if (isPlaying) pause() else play()
