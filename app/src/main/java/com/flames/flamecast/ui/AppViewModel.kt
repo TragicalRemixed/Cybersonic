@@ -1,3 +1,6 @@
+// AppViewModel.kt — v0.1.1
+// v0.1.0: feature — ping test (testServer + testMessage) ... edit was lost in transit
+// v0.1.1: full clean paste WITH testServer/testMessage included, no manual edits needed
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -22,6 +25,7 @@ data class UiState(
     val searchResults: SubsonicResponse.Body.SearchResult3? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
+    val testMessage: String? = null,
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -58,6 +62,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveServers(profiles: List<ServerProfile>, active: Int) = viewModelScope.launch {
         servers.save(profiles, active)
+    }
+
+    fun testServer(profile: ServerProfile) = viewModelScope.launch {
+        _ui.value = _ui.value.copy(testMessage = "Testing ${profile.name}...")
+        try {
+            val body = music.api(profile).ping().body
+            _ui.value = _ui.value.copy(
+                testMessage = if (body.status == "ok") {
+                    "✓ Connected — Navidrome v${body.version ?: "?"}"
+                } else {
+                    "✗ Server says: ${body.error?.message ?: "auth failed"}"
+                }
+            )
+        } catch (e: Exception) {
+            _ui.value = _ui.value.copy(testMessage = "✗ ${e.message ?: "Connection failed"}")
+        }
     }
 
     fun loadLibrary() = viewModelScope.launch {
