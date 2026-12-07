@@ -1,6 +1,6 @@
-// ServerProfile.kt — v0.1.1
-// v0.0.1: fix KEY_ACTIVE type (intPreferencesKey)
-// v0.1.1: fix crash on Save — ServerProfile now @Serializable (was missing annotation + plugin)
+// ServerProfile.kt — v0.1.2
+// v0.1.1: fix crash on Save (@Serializable)
+// v0.1.2: fix — stream/cover URLs now carry Subsonic auth params (ExoPlayer bypasses the API interceptor, got 401, silence)
 package com.flames.flamecast.data
 
 import android.content.Context
@@ -10,10 +10,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.security.MessageDigest
+import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore("servers")
 
@@ -51,10 +52,24 @@ class ServerRepository(private val context: Context) {
         }
     }
 
-    /** Builds stream/cover URLs for the active profile. */
+    /** Builds stream/cover URLs for the active profile — WITH auth token attached. */
     fun streamUrl(profile: ServerProfile, songId: String): String =
-        "${profile.baseUrl}/rest/stream.view?id=$songId&format=raw"
+        "${profile.baseUrl}/rest/stream.view?id=$songId&format=raw&${authParams(profile)}"
 
     fun coverUrl(profile: ServerProfile, coverArtId: String?): String? =
-        coverArtId?.let { "${profile.baseUrl}/rest/getCoverArt.view?id=$it&size=600" }
+        coverArtId?.let { "${profile.baseUrl}/rest/getCoverArt.view?id=$it&size=600&${authParams(profile)}" }
+
+    /**
+     * Salt+token auth for URLs consumed outside the OkHttp interceptor
+     * (ExoPlayer, Coil). Fresh salt per URL; token = md5(password+salt).
+     */
+    fun authParams(profile: ServerProfile): String {
+        val salt = UUID.randomUUID().toString().replace("-", "").take(12)
+        val token = md5Hex(profile.password + salt)
+        return "u=${profile.username}&t=$token&s=$salt&v=1.16.1&c=Flamecast"
+    }
+
+    private fun md5Hex(input: String): String =
+        MessageDigest.getInstance("MD5").digest(input.toByteArray())
+            .joinToString("") { "%02x".format(it) }
 }
