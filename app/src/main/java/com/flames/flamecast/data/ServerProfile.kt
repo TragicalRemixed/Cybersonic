@@ -1,5 +1,6 @@
-// ServerProfile.kt — v0.0.1
-// v0.0.1: fix KEY_ACTIVE type — was stringPreferencesKey, storing Int (index) caused type mismatch
+// ServerProfile.kt — v0.1.1
+// v0.0.1: fix KEY_ACTIVE type (intPreferencesKey)
+// v0.1.1: fix crash on Save — ServerProfile now @Serializable (was missing annotation + plugin)
 package com.flames.flamecast.data
 
 import android.content.Context
@@ -9,11 +10,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private val Context.dataStore by preferencesDataStore("servers")
 
+@Serializable
 data class ServerProfile(
     val name: String,
     val baseUrl: String,     // e.g. "http://192.168.1.50:4533"
