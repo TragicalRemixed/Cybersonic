@@ -1,5 +1,6 @@
-// MusicRepository.kt — v0.0.1
-// v0.0.1: clean repaste (removed dead apiCache weirdness, explicit import of interceptor)
+// MusicRepository.kt — v0.1.1
+// v0.0.1: clean repaste
+// v0.1.1: fix — point Retrofit at the Subsonic API /rest/ prefix (was hitting web UI, got HTML instead of JSON)
 package com.flames.flamecast.data
 
 import kotlinx.serialization.json.Json
@@ -19,8 +20,15 @@ class MusicRepository(private val servers: ServerRepository) {
             .addInterceptor(SubsonicAuthInterceptor(profile.username, profile.password))
             .connectTimeout(10, TimeUnit.SECONDS)
             .build()
+
+        // Normalize the user-facing URL, then append the Subsonic API prefix.
+        // User enters: http://100.89.27.98:4533
+        // Retrofit calls: http://100.89.27.98:4533/rest/ping.view?...
+        var base = profile.baseUrl.trim().removeSuffix("/")
+        base = "$base/rest/"
+
         val retrofit = Retrofit.Builder()
-            .baseUrl(if (profile.baseUrl.endsWith("/")) profile.baseUrl else profile.baseUrl + "/")
+            .baseUrl(base)
             .client(client)
             .addConverterFactory(Json { ignoreUnknownKeys = true }.asConverterFactory("application/json".toMediaType()))
             .build()
