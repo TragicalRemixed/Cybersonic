@@ -1,7 +1,10 @@
+// ServerProfile.kt — v0.0.1
+// v0.0.1: fix KEY_ACTIVE type — was stringPreferencesKey, storing Int (index) caused type mismatch
 package com.flames.flamecast.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -13,7 +16,7 @@ private val Context.dataStore by preferencesDataStore("servers")
 
 data class ServerProfile(
     val name: String,
-    val baseUrl: String,     // e.g. "http://192.168.1.50:4533" or "http://mac-mini-m4-pro:4533"
+    val baseUrl: String,     // e.g. "http://192.168.1.50:4533"
     val username: String,
     val password: String,
 )
@@ -28,7 +31,7 @@ data class ServersState(
 class ServerRepository(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val KEY_PROFILES = stringPreferencesKey("profiles_json")
-    private val KEY_ACTIVE = stringPreferencesKey("active_index")
+    private val KEY_ACTIVE = intPreferencesKey("active_index")
 
     val state: Flow<ServersState> = context.dataStore.data.map { prefs ->
         val profiles = prefs[KEY_PROFILES]
