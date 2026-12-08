@@ -112,8 +112,8 @@ Cyberpunk aesthetics + Subsonic protocol = Cybersonic. It's a name you can read 
 
 ## License
 
-TBD — pick one before v0.1.0 ships. (MIT or GPLv3 are the usual suspects for FOSS Android clients.)
+MIT
 
 ## Credits
 
-Built by Flames ([@TragicalRemixed](https://github.com/TragicalRemixed)), with architectural abuse of an AI assistant who never asked for this. Powered by Navidrome's excellent Subsonic API.
+Built by @TragicalRemixed (https://github.com/TragicalRemixed)), with architectural abuse of an eshay AI assistant who never asked for this. Powered by Navidrome's excellent Subsonic API.
