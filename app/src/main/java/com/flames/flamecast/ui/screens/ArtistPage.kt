@@ -1,11 +1,24 @@
-// ArtistPage.kt — v0.0.0 (birth)
-// Immersive artist page: hero image, stats, albums grouped by ReleaseType (Picard tags),
-// then Genres + Biography. Read-only for now — nothing clickable.
+// ArtistPage.kt — v0.1.1
+// v0.0.0 birth
+// v0.1.1: fix — LazyRowOfAlbums rewritten with clean imports (was: unresolved refs from paste corruption)
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,15 +72,11 @@ fun ArtistPage(
                         model = imageUrl,
                         contentDescription = artist.name,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(220.dp)
-                            .clip(CircleShape),
+                        modifier = Modifier.size(220.dp).clip(CircleShape),
                     )
                 } else {
                     Box(
-                        Modifier
-                            .size(220.dp)
-                            .clip(CircleShape)
+                        Modifier.size(220.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -93,7 +102,7 @@ fun ArtistPage(
                     "${artist.albumCount} album" + (if (artist.albumCount == 1) "" else "s") +
                         " · $totalSongs song" + (if (totalSongs == 1) "" else "s"),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, // neon teal
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -105,15 +114,15 @@ fun ArtistPage(
         } else {
             val groups = groupByReleaseType(albums)
             groups.forEach { (type, typeAlbums) ->
-                item {
+                item(key = "header_$type") {
                     Text(
                         type,
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary, // acid yellow section headers
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )
                 }
-                item {
+                item(key = "row_$type") {
                     LazyRowOfAlbums(typeAlbums, coverUrl)
                 }
             }
@@ -121,7 +130,7 @@ fun ArtistPage(
 
         // Information section: Genres + Biography
         item { Spacer(Modifier.height(16.dp)) }
-        item {
+        item(key = "info_header") {
             Text(
                 "Information",
                 style = MaterialTheme.typography.titleLarge,
@@ -129,7 +138,7 @@ fun ArtistPage(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
         }
-        item {
+        item(key = "genres") {
             val genres = artist.genres.mapNotNull { it.name }.filter { it.isNotBlank() }
             if (genres.isNotEmpty()) {
                 Text(
@@ -140,7 +149,7 @@ fun ArtistPage(
                 )
             }
         }
-        item {
+        item(key = "bio") {
             val bio = info?.biography
             if (bio != null) {
                 Text(
@@ -187,21 +196,19 @@ private fun LazyRowOfAlbums(
     albums: List<Album>,
     coverUrl: (String?) -> String?,
 ) {
-    androidx.compose.foundation.lazy.LazyRow(
+    LazyRow(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(horizontal = 24.dp),
     ) {
-        androidx.compose.foundation.lazy.items(albums, key = { it.id }) { album ->
+        items(albums, key = { it.id }) { album ->
             Column(
                 Modifier.width(140.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val url = coverUrl(album.coverArt)
                 Box(
-                    Modifier
-                        .size(140.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                    Modifier.size(140.dp).clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     if (url != null) {
