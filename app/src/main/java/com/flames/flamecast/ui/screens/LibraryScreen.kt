@@ -1,3 +1,6 @@
+// LibraryScreen.kt — v0.1.1
+// v0.1.0: search bar (non-functional, hardcoded empty value)
+// v0.1.1: removed — search bar deleted per product decision; albums-only wall
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.clickable
@@ -23,38 +26,23 @@ fun LibraryScreen(
     state: UiState,
     coverUrl: (String?) -> String?,
     onAlbumClick: (Album) -> Unit,
-    onSearch: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = "",
-            onValueChange = onSearch,
-            placeholder = { Text("Search your library") },
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            singleLine = true,
+    if (state.error != null) {
+        Text(
+            state.error,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(16.dp),
         )
-        if (state.error != null) {
-            Text(state.error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
-        }
-        when {
-            state.searchResults != null -> {
-                LazyVerticalGrid(columns = GridCells.Adaptive(140.dp)) {
-                    items(state.searchResults.album, key = { it.id }) { album ->
-                        AlbumCell(album, coverUrl, onAlbumClick)
-                    }
-                }
-            }
-            state.recentAlbums.isNotEmpty() -> {
-                LazyVerticalGrid(columns = GridCells.Adaptive(140.dp)) {
-                    items(state.recentAlbums, key = { it.id }) { album ->
-                        AlbumCell(album, coverUrl, onAlbumClick)
-                    }
-                }
-            }
-            else -> if (!state.isLoading) {
-                Text("No albums yet — check server settings", modifier = Modifier.padding(16.dp))
+    }
+
+    if (state.recentAlbums.isNotEmpty()) {
+        LazyVerticalGrid(columns = GridCells.Adaptive(140.dp)) {
+            items(state.recentAlbums, key = { it.id }) { album ->
+                AlbumCell(album, coverUrl, onAlbumClick)
             }
         }
+    } else if (!state.isLoading) {
+        Text("No albums yet — check server settings", modifier = Modifier.padding(16.dp))
     }
 }
 
@@ -71,7 +59,11 @@ private fun AlbumCell(album: Album, coverUrl: (String?) -> String?, onClick: (Al
             modifier = Modifier.aspectRatio(1f).fillMaxWidth(),
         )
         Text(album.name, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-        Text(album.artist ?: "", style = MaterialTheme.typography.bodySmall,
-             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(
+            album.artist ?: "",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
