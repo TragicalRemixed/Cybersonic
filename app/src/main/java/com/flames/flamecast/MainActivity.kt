@@ -1,6 +1,7 @@
-// MainActivity.kt — v0.5.0
-// v0.4.1: ArtistList rename + toggle
-// v0.5.0: FEATURE — ArtistPage navigation from the album-artist list; total songs stat
+// MainActivity.kt — v0.5.1
+// v0.5.0: ArtistPage navigation
+// v0.5.1: fix — removed redundant LaunchedEffect loadLibrary (auto-loads via ViewModel since v0.4.0);
+//         fixes syntax error AND the startup "Add a server first" flicker
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -93,7 +94,9 @@ class MainActivity : ComponentActivity() {
                 var selectedTab by remember { mutableIntStateOf(0) }
                 var artistGridMode by remember { mutableStateOf(true) }
 
-                LaunchedEffect(Unit) { vm.loadLibrary() })
+                // NOTE: no manual loadLibrary kick-off here anymore —
+                // AppViewModel auto-loads the library once the saved profile
+                // arrives from DataStore (see AppViewModel v0.4.0+).
 
                 Scaffold(bottomBar = {
                     NowPlayingBar(
