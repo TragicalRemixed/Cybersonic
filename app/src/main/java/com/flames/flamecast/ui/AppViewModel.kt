@@ -1,7 +1,6 @@
-// AppViewModel.kt — v0.4.0
-// v0.3.1: expose mediaId for playing-track highlight
-// v0.4.0: fix startup race — library now auto-loads when the saved server profile arrives from DataStore
-//         (was: loadLibrary fired before DataStore emitted, so nothing loaded until manual Save)
+// AppViewModel.kt — v0.5.1
+// v0.5.0: ArtistPage data loading
+// v0.5.1: cleanup — loadArtistPage does one clean sequential fetch (removed doubled coroutine cruft)
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -39,6 +38,10 @@ data class UiState(
     val error: String? = null,
     val testMessage: String? = null,
     val nowPlaying: NowPlaying = NowPlaying(),
+    // ArtistPage
+    val artistPageAlbums: List<Album> = emptyList(),
+    val artistPageInfo: ArtistInfo2? = null,
+    val artistPageLoading: Boolean = false,
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -60,22 +63,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            var firstEmission = true
             servers.state.collect { s ->
                 _ui.value = _ui.value.copy(servers = s)
 
-                // Auto-load the library once a saved profile is available:
-                // - on cold start, the first emission carrying a non-null active profile
-                // - after a Save, when the profile object changes
                 val active = s.active
                 if (active != null && active.baseUrl.isNotBlank() &&
-                    active != libraryLoadedForProfile && firstEmission) {
-                    libraryLoadedForProfile = active
-                    firstEmission = false
-                    loadLibrary()
-                } else if (active != null && active != libraryLoadedForProfile &&
-                           active.baseUrl.isNotBlank()) {
-                    // Profile changed later (re-save): reload too
+                    active != libraryLoadedForProfile) {
                     libraryLoadedForProfile = active
                     loadLibrary()
                 }
@@ -151,6 +144,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _ui.value = _ui.value.copy(artists = artists, recentAlbums = recent, isLoading = false)
         } catch (e: Exception) {
             _ui.value = _ui.value.copy(isLoading = false, error = e.message)
+        }
+    }
+
+    /** Load an artist's full page: discography + bio. */
+    fun loadArtistPage(artistId: String) = viewModelScope.launch {
+        val (_, api) = try { requireApi() } catch (e: Exception) { return@launch }
+        _ui.value = _ui.value.copy(artistPageLoading = true, artistPageAlbums = emptyList(), artistPageInfo = null)
+        try {
+            val artistResp = api.getArtist(artistId)
+            val infoResp = api.getArtistInfo2(artistId)
+            _ui.value = _ui.value.copy(
+                artistPageAlbums = artistResp.body.artist?.album.orEmpty(),
+                artistPageInfo = infoResp.body.artistInfo,
+                artistPageLoading = false,
+            )
+        } catch (_: Exception) {
+            _ui.value = _ui.value.copy(artistPageLoading = false)
         }
     }
 
