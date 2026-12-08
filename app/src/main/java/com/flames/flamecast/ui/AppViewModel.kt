@@ -24,6 +24,7 @@ data class NowPlaying(
     val artist: String? = null,
     val isPlaying: Boolean = false,
     val coverUrl: String? = null,
+    val mediaId: String? = null,
 )
 
 data class UiState(
@@ -86,6 +87,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             nowPlaying = NowPlaying(
                 title = md?.title?.toString() ?: "Nothing playing",
                 artist = md?.artist?.toString(),
+                mediaId = item?.mediaId,
                 isPlaying = controller?.isPlaying ?: false,
                 coverUrl = item?.mediaId?.let { coverMap[it] },
             )
@@ -93,7 +95,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun requireApi(): Pair<ServerProfile, SubsonicApi> {
-        val p = _ui.value.servers.active ?: throw IllegalStateException("No active server profile")
+        val p = _ui.value.servers.active ?: throw 
         return p to music.api(p)
     }
 
