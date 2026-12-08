@@ -142,8 +142,7 @@ class MainActivity : ComponentActivity() {
                                         Tab(
                                             selected = selectedTab == 0,
                                             onClick = { selectedTab = 0 },
-                                            text = { Text("Artists") },
-                                        )
+                                            text = { Text("Artists ‼️") },                                        )
                                         Tab(
                                             selected = selectedTab == 1,
                                             onClick = { selectedTab = 1 },
