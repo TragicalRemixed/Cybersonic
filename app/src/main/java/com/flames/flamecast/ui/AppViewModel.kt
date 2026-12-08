@@ -1,6 +1,6 @@
-// AppViewModel.kt — v0.2.1
-// v0.2.0: feature — album detail, tap-to-play, live Now Playing (loadAlbum had placeholder, caught pre-paste)
-// v0.2.1: fix — loadAlbum actually reads the tracklist from getAlbum response
+// AppViewModel.kt — v0.3.0
+// v0.2.1: fix loadAlbum
+// v0.3.0: FEATURE — Now Playing sheet support: cover art per track, prev/shuffle/repeat controls
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -23,6 +23,7 @@ data class NowPlaying(
     val title: String = "Nothing playing",
     val artist: String? = null,
     val isPlaying: Boolean = false,
+    val coverUrl: String? = null,
 )
 
 data class UiState(
@@ -42,6 +43,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val servers = ServerRepository(app)
     private val music = MusicRepository(servers)
+
+    /** mediaId -> authenticated cover URL, built when a queue is enqueued */
+    private val coverMap = mutableMapOf<String, String>()
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
@@ -64,7 +68,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         MoreExecutors.directExecutor()
         controller = c
 
-        // Live Now Playing: reflect whatever the player does (queue advance, headset buttons, etc.)
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 updateNowPlaying(mediaItem)
@@ -84,6 +87,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 title = md?.title?.toString() ?: "Nothing playing",
                 artist = md?.artist?.toString(),
                 isPlaying = controller?.isPlaying ?: false,
+                coverUrl = item?.mediaId?.let { coverMap[it] },
             )
         )
     }
@@ -150,6 +154,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Play a list of songs starting at index startIndex. Gapless by default. */
     fun playQueue(songs: List<Song>, startIndex: Int = 0) {
         val profile = _ui.value.servers.active ?: return
+        coverMap.clear()
+        songs.forEach { song ->
+            song.coverArt?.let { coverMap[song.id] = servers.coverUrl(profile, it) ?: return@let }
+        }
         val items = songs.map { songToMediaItem(servers.streamUrl(profile, it.id), it) }
         controller?.run {
             setMediaItems(items, startIndex, 0)
@@ -164,6 +172,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun next() {
         controller?.seekToNextMediaItem()
+    }
+
+    fun previous() {
+        controller?.seekToPreviousMediaItem()
     }
 
     override fun onCleared() {
