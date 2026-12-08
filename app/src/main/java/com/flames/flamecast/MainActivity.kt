@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -88,6 +89,11 @@ class MainActivity : ComponentActivity() {
                 // Tabs: 0 = Artists, 1 = Albums, 2 = Settings
                 var selectedTab by remember { mutableIntStateOf(0) }
                 var artistGridMode by remember { mutableStateOf(true) }
+                // Back stack, manually: close topmost thing first.
+                // Priority: Now Playing sheet > Artist page > Album page > default (exit)
+                BackHandler(enabled = showSheet) { showSheet = false }
+                BackHandler(enabled = openArtist != null) { openArtist = null }
+                BackHandler(enabled = openAlbum != null) { openAlbum = null }
 
                 // NOTE: library auto-loads via AppViewModel once the saved profile
                 // arrives from DataStore (see AppViewModel v0.4.0+).
