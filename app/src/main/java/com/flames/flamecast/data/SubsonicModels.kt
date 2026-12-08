@@ -1,6 +1,6 @@
-// SubsonicModels.kt — v0.1.2
-// v0.1.1: fix albumList2 JSON key
-// v0.1.2: feature — Album gets nested song list (getAlbum returns the full tracklist inside the album object)
+// SubsonicModels.kt — v0.1.3
+// v0.1.2: Album gets nested song list
+// v0.1.3: Artist gets artistImageUrl (Navidrome/OpenSubsonic extension — server-scraped artist PNGs)
 package com.flames.flamecast.data
 
 import kotlinx.serialization.SerialName
@@ -64,6 +64,7 @@ data class Artist(
     val name: String,
     val albumCount: Int = 0,
     val coverArt: String? = null,
+    @SerialName("artistImageUrl") val imageUrl: String? = null,
 )
 
 @Serializable
