@@ -1,13 +1,16 @@
-// MainActivity.kt — v0.6.1
+// MainActivity.kt — v0.6.4
 // v0.6.0: header deleted, Artists|Albums|Settings tabs
 // v0.6.1: fix — Settings tab onClick: statements on separate lines (was comma-separated, syntax error)
+// v0.6.2: LibraryScreen call updated — onSearch removed (search bar deleted)
+// v0.6.3: BackHandler — system back gesture closes sheet/album/artist before exit
+// v0.6.4: album detail takes precedence over artist page (album opened from artist page)
 package com.flames.flamecast
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,8 +92,10 @@ class MainActivity : ComponentActivity() {
                 // Tabs: 0 = Artists, 1 = Albums, 2 = Settings
                 var selectedTab by remember { mutableIntStateOf(0) }
                 var artistGridMode by remember { mutableStateOf(true) }
+
                 // Back stack, manually: close topmost thing first.
-                // Priority: Now Playing sheet > Artist page > Album page > default (exit)
+                // Peel order: Now Playing sheet > Album page > Artist page > exit app.
+                // (Last enabled BackHandler wins.)
                 BackHandler(enabled = showSheet) { showSheet = false }
                 BackHandler(enabled = openArtist != null) { openArtist = null }
                 BackHandler(enabled = openAlbum != null) { openAlbum = null }
@@ -108,7 +113,23 @@ class MainActivity : ComponentActivity() {
                 }) { pad ->
                     Box(Modifier.padding(pad)) {
                         Column(Modifier.fillMaxSize()) {
-                            openArtist?.let { artist ->
+                            // ALBUM detail wins the screen if set (opened from artist
+                            // page or albums wall) so it renders on top of the artist.
+                            openAlbum?.let { album ->
+                                AlbumDetailScreen(
+                                    album = album,
+                                    songs = state.albumSongs,
+                                    isLoading = state.albumLoading,
+                                    coverUrl = state.servers.active?.let { p ->
+                                        servers.coverUrl(p, album.coverArt)
+                                    },
+                                    playingSongId = state.nowPlaying.mediaId,
+                                    onBack = { openAlbum = null },
+                                    onPlayTrack = { songs, startIndex ->
+                                        vm.playQueue(songs, startIndex)
+                                    },
+                                )
+                            } ?: openArtist?.let { artist ->
                                 ArtistPage(
                                     artist = artist,
                                     albums = state.artistPageAlbums,
@@ -124,22 +145,8 @@ class MainActivity : ComponentActivity() {
                                     isLoading = state.artistPageLoading,
                                     onBack = { openArtist = null },
                                     onAlbumClick = { album: Album ->
-                                         vm.loadAlbum(album.id)
-                                         openAlbum = album
-                                    },
-                                 )
-                            } ?: openAlbum?.let { album ->
-                                AlbumDetailScreen(
-                                    album = album,
-                                    songs = state.albumSongs,
-                                    isLoading = state.albumLoading,
-                                    coverUrl = state.servers.active?.let { p ->
-                                        servers.coverUrl(p, album.coverArt)
-                                    },
-                                    playingSongId = state.nowPlaying.mediaId,
-                                    onBack = { openAlbum = null },
-                                    onPlayTrack = { songs, startIndex ->
-                                        vm.playQueue(songs, startIndex)
+                                        vm.loadAlbum(album.id)
+                                        openAlbum = album
                                     },
                                 )
                             } ?: run {
@@ -152,7 +159,8 @@ class MainActivity : ComponentActivity() {
                                         Tab(
                                             selected = selectedTab == 0,
                                             onClick = { selectedTab = 0 },
-                                            text = { Text("Artists") },                                        )
+                                            text = { Text("Artists") },
+                                        )
                                         Tab(
                                             selected = selectedTab == 1,
                                             onClick = { selectedTab = 1 },
