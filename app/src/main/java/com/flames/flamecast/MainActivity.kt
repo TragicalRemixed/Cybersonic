@@ -1,6 +1,6 @@
-// MainActivity.kt — v0.3.1
-// v0.3.0: Now Playing sheet + versionName 0.2.0
-// v0.3.1: wire album hero art + playing-track highlight into AlbumDetailScreen
+// MainActivity.kt — v0.4.1
+// v0.4.0: Albums/Artists tabs
+// v0.4.1: rename to ArtistList + list/grid toggle; tab label "Album Artists"
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -20,6 +20,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,9 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.flames.flamecast.data.Album
+import com.flames.flamecast.data.Artist
 import com.flames.flamecast.data.ServerRepository
 import com.flames.flamecast.ui.AppViewModel
 import com.flames.flamecast.ui.screens.AlbumDetailScreen
+import com.flames.flamecast.ui.screens.ArtistList
 import com.flames.flamecast.ui.screens.LibraryScreen
 import com.flames.flamecast.ui.screens.NowPlayingBar
 import com.flames.flamecast.ui.screens.NowPlayingSheet
@@ -83,6 +88,8 @@ class MainActivity : ComponentActivity() {
                 var showSettings by remember { mutableStateOf(false) }
                 var openAlbum by remember { mutableStateOf<Album?>(null) }
                 var showSheet by remember { mutableStateOf(false) }
+                var selectedTab by remember { mutableIntStateOf(0) }   // 0 = Albums, 1 = Album Artists
+                var artistGridMode by remember { mutableStateOf(true) }
 
                 LaunchedEffect(Unit) { vm.loadLibrary() }
 
@@ -134,15 +141,43 @@ class MainActivity : ComponentActivity() {
                                                 Icon(Icons.Filled.Settings, contentDescription = "Settings")
                                             }
                                         }
-                                        LibraryScreen(
-                                            state = state,
-                                            coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
-                                            onAlbumClick = { album: Album ->
-                                                vm.loadAlbum(album.id)
-                                                openAlbum = album
-                                            },
-                                            onSearch = vm::search,
-                                        )
+                                        TabRow(selectedTabIndex = selectedTab) {
+                                            Tab(
+                                                selected = selectedTab == 0,
+                                                onClick = { selectedTab = 0 },
+                                                text = { Text("Albums") },
+                                            )
+                                            Tab(
+                                                selected = selectedTab == 1,
+                                                onClick = { selectedTab = 1 },
+                                                text = { Text("Album Artists") },
+                                            )
+                                        }
+                                        when (selectedTab) {
+                                            0 -> LibraryScreen(
+                                                state = state,
+                                                coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
+                                                onAlbumClick = { album: Album ->
+                                                    vm.loadAlbum(album.id)
+                                                    openAlbum = album
+                                                },
+                                                onSearch = vm::search,
+                                            )
+                                            1 -> ArtistList(
+                                                artists = state.artists,
+                                                imageUrl = { artist: Artist ->
+                                                    artist.imageUrl?.takeIf { it.isNotBlank() }
+                                                        ?: artist.coverArt?.let { art ->
+                                                            state.servers.active?.let { p -> servers.coverUrl(p, art) }
+                                                        }
+                                                },
+                                                isGridView = artistGridMode,
+                                                onToggleView = { artistGridMode = !artistGridMode },
+                                                onArtistClick = { _: Artist ->
+                                                    // TODO: ArtistPage navigation (later milestone)
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
