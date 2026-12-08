@@ -1,8 +1,6 @@
-// MainActivity.kt — v0.6.0
-// v0.5.1: removed redundant LaunchedEffect
-// v0.6.0: redesign — "Flamecast" header + gear row DELETED; app is now driven by
-//         three tabs: Artists | Albums | Settings. Scaffold insets keep everything
-//         clear of the status bar / camera hole.
+// MainActivity.kt — v0.6.1
+// v0.6.0: header deleted, Artists|Albums|Settings tabs
+// v0.6.1: fix — Settings tab onClick: statements on separate lines (was comma-separated, syntax error)
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -12,7 +10,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -154,9 +151,10 @@ class MainActivity : ComponentActivity() {
                                         )
                                         Tab(
                                             selected = selectedTab == 2,
-                                            onClick = { selectedTab = 2,
-                                                // refresh ping-status when entering settings
-                                                vm.clearTestMessage() },
+                                            onClick = {
+                                                selectedTab = 2
+                                                vm.clearTestMessage()
+                                            },
                                             text = { Text("Settings") },
                                             icon = { Icon(Icons.Filled.Settings, contentDescription = "Settings") },
                                         )
@@ -193,7 +191,7 @@ class MainActivity : ComponentActivity() {
                                             onSave = { profiles, active ->
                                                 vm.saveServers(profiles, active)
                                                 vm.loadLibrary()
-                                                selectedTab = 0 // back to Artists after saving
+                                                selectedTab = 0
                                             },
                                             onClose = { selectedTab = 0 },
                                         )
