@@ -1,6 +1,6 @@
-// SubsonicModels.kt — v0.1.3
-// v0.1.2: Album gets nested song list
-// v0.1.3: Artist gets artistImageUrl (Navidrome/OpenSubsonic extension — server-scraped artist PNGs)
+// SubsonicModels.kt — v0.2.0
+// v0.1.3: Artist gets artistImageUrl
+// v0.2.0: feature — Album gets genres + releaseTypes (OpenSubsonic, fed by Picard tags); ArtistInfo2 for biography
 package com.flames.flamecast.data
 
 import kotlinx.serialization.SerialName
@@ -16,11 +16,13 @@ data class SubsonicResponse(
         val version: String? = null,
         val error: Error? = null,
         val artists: ArtistsResult? = null,
+        val artist: Artist? = null,
         val album: Album? = null,
         @SerialName("albumList2") val albums: AlbumsList? = null,
         val searchResult3: SearchResult3? = null,
         val playlists: PlaylistsWrapper? = null,
         val playlist: PlaylistWithEntries? = null,
+        @SerialName("artistInfo2") val artistInfo: ArtistInfo2? = null,
     ) {
         @Serializable
         data class Error(val code: Int, val message: String)
@@ -49,6 +51,19 @@ data class SubsonicResponse(
 }
 
 @Serializable
+data class Genre(val name: String? = null)
+
+@Serializable
+data class ArtistInfo2(
+    val biography: String? = null,
+    val musicBrainzId: String? = null,
+    val lastFmUrl: String? = null,
+    val smallImageUrl: String? = null,
+    val mediumImageUrl: String? = null,
+    val largeImageUrl: String? = null,
+)
+
+@Serializable
 data class Playlist(
     val id: String,
     val name: String,
@@ -65,6 +80,8 @@ data class Artist(
     val albumCount: Int = 0,
     val coverArt: String? = null,
     @SerialName("artistImageUrl") val imageUrl: String? = null,
+    val album: List<Album> = emptyList(),
+    val genres: List<Genre> = emptyList(),
 )
 
 @Serializable
@@ -78,6 +95,8 @@ data class Album(
     val year: Int? = null,
     val duration: Int = 0,
     val song: List<Song> = emptyList(),
+    val genres: List<Genre> = emptyList(),
+    @SerialName("releaseTypes") val releaseTypes: List<String> = emptyList(),
 )
 
 @Serializable
