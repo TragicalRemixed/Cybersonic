@@ -226,14 +226,6 @@ private fun LazyRowOfAlbums(
     coverUrl: (String?) -> String?,
     onAlbumClick: (Album) -> Unit,
 ) {
-    // ... LazyRow stays the same until:
-    items(albums, key = { it.id }) { album ->
-        Column(
-            Modifier.width(140.dp)
-                .clickable { onAlbumClick(album) },   // ← added
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // ... rest unchanged
     LazyRow(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -241,7 +233,9 @@ private fun LazyRowOfAlbums(
     ) {
         items(albums, key = { it.id }) { album ->
             Column(
-                Modifier.width(140.dp),
+                Modifier
+                    .width(140.dp)
+                    .clickable { onAlbumClick(album) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val url = coverUrl(album.coverArt)
