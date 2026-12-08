@@ -123,7 +123,11 @@ class MainActivity : ComponentActivity() {
                                     totalSongs = state.artistPageAlbums.sumOf { it.songCount },
                                     isLoading = state.artistPageLoading,
                                     onBack = { openArtist = null },
-                                )
+                                    onAlbumClick = { album: Album ->
+                                         vm.loadAlbum(album.id)
+                                         openAlbum = album
+                                    },
+                                 )
                             } ?: openAlbum?.let { album ->
                                 AlbumDetailScreen(
                                     album = album,
