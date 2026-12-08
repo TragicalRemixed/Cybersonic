@@ -6,8 +6,6 @@ Cybersonic connects to any [Navidrome](https://www.navidrome.org) or Subsonic-co
 
 > **Status:** Alpha (v0.1.0). Core browsing and playback work; advanced features (offline caching, queue editing, gapless playback) are on the roadmap.
 
-![Screenshot placeholder — Artists grid](replace-with-real-screenshot.png)
-
 ---
 
 ## Features
