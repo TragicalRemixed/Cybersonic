@@ -1,6 +1,6 @@
-// AppViewModel.kt — v0.5.1
-// v0.5.0: ArtistPage data loading
-// v0.5.1: cleanup — loadArtistPage does one clean sequential fetch (removed doubled coroutine cruft)
+// AppViewModel.kt — v0.5.2
+// v0.5.1: clean sequential loadArtistPage
+// v0.5.2: clearTestMessage (resets stale ping text when revisiting Settings tab)
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -131,6 +131,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             _ui.value = _ui.value.copy(testMessage = "✗ ${e.message ?: "Connection failed"}")
         }
+    }
+
+    /** Reset stale ping text when the Settings tab is (re)opened. */
+    fun clearTestMessage() {
+        _ui.value = _ui.value.copy(testMessage = null)
     }
 
     fun loadLibrary() = viewModelScope.launch {
