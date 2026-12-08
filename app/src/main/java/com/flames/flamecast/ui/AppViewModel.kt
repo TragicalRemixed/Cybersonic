@@ -1,6 +1,6 @@
-// AppViewModel.kt — v0.3.0
-// v0.2.1: fix loadAlbum
-// v0.3.0: FEATURE — Now Playing sheet support: cover art per track, prev/shuffle/repeat controls
+// AppViewModel.kt — v0.3.1
+// v0.3.0: Now Playing sheet support (cover art, prev/shuffle/repeat)
+// v0.3.1: expose mediaId in NowPlaying (album view highlight for playing track)
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -87,15 +87,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             nowPlaying = NowPlaying(
                 title = md?.title?.toString() ?: "Nothing playing",
                 artist = md?.artist?.toString(),
-                mediaId = item?.mediaId,
                 isPlaying = controller?.isPlaying ?: false,
                 coverUrl = item?.mediaId?.let { coverMap[it] },
+                mediaId = item?.mediaId,
             )
         )
     }
 
     private fun requireApi(): Pair<ServerProfile, SubsonicApi> {
-        val p = _ui.value.servers.active ?: throw 
+        val p = _ui.value.servers.active ?: throw IllegalStateException("No active server profile")
         return p to music.api(p)
     }
 
@@ -158,7 +158,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val profile = _ui.value.servers.active ?: return
         coverMap.clear()
         songs.forEach { song ->
-            song.coverArt?.let { coverMap[song.id] = servers.coverUrl(profile, it) ?: return@let }
+            song.coverArt?.let { art ->
+                servers.coverUrl(profile, art)?.let { coverMap[song.id] = it }
+            }
         }
         val items = songs.map { songToMediaItem(servers.streamUrl(profile, it.id), it) }
         controller?.run {
