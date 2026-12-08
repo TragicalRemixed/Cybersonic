@@ -1,14 +1,16 @@
-// MainActivity.kt — v0.2.1
-// v0.2.0: feature — album navigation + wired Now Playing
-// v0.2.1: fix — album detail was ignoring insets padding; track 1 hid behind status bar
+// MainActivity.kt — v0.3.0
+// v0.2.1: fix album detail insets
+// v0.3.0: FEATURE — Now Playing sheet (tap bottom bar), cover art wiring, versionName 0.2.0
 package com.flames.flamecast
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -30,6 +32,7 @@ import com.flames.flamecast.ui.AppViewModel
 import com.flames.flamecast.ui.screens.AlbumDetailScreen
 import com.flames.flamecast.ui.screens.LibraryScreen
 import com.flames.flamecast.ui.screens.NowPlayingBar
+import com.flames.flamecast.ui.screens.NowPlayingSheet
 import com.flames.flamecast.ui.screens.SettingsScreen
 
 // Palette derived from the user's cyberpunk moodboard:
@@ -78,6 +81,7 @@ class MainActivity : ComponentActivity() {
                 val servers = ServerRepository(applicationContext)
                 var showSettings by remember { mutableStateOf(false) }
                 var openAlbum by remember { mutableStateOf<Album?>(null) }
+                var showSheet by remember { mutableStateOf(false) }
 
                 LaunchedEffect(Unit) { vm.loadLibrary() }
 
@@ -86,52 +90,70 @@ class MainActivity : ComponentActivity() {
                         nowPlaying = state.nowPlaying,
                         onToggle = vm::togglePlayPause,
                         onNext = vm::next,
+                        onOpen = { showSheet = true },
                     )
                 }) { pad ->
-                    when {
-                        showSettings -> {
-                            SettingsScreen(
-                                servers = state.servers,
-                                testMessage = state.testMessage,
-                                onTest = { profile -> vm.testServer(profile) },
-                                onSave = { profiles, active ->
-                                    vm.saveServers(profiles, active)
-                                    vm.loadLibrary()
-                                    showSettings = false
-                                },
-                                onClose = { showSettings = false },
-                                modifier = Modifier.padding(pad),
-                            )
-                        }
-                        else -> {
-                            Column(Modifier.padding(pad)) {
-                                openAlbum?.let { album ->
-                                    AlbumDetailScreen(
-                                        album = album,
-                                        songs = state.albumSongs,
-                                        isLoading = state.albumLoading,
-                                        onBack = { openAlbum = null },
-                                        onPlayTrack = { songs, startIndex ->
-                                            vm.playQueue(songs, startIndex)
-                                        },
-                                    )
-                                } ?: run {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        IconButton(onClick = { showSettings = true }) {
-                                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                    Box(Modifier.padding(pad)) {
+                        when {
+                            showSettings -> {
+                                SettingsScreen(
+                                    servers = state.servers,
+                                    testMessage = state.testMessage,
+                                    onTest = { profile -> vm.testServer(profile) },
+                                    onSave = { profiles, active ->
+                                        vm.saveServers(profiles, active)
+                                        vm.loadLibrary()
+                                        showSettings = false
+                                    },
+                                    onClose = { showSettings = false },
+                                )
+                            }
+                            else -> {
+                                Column(Modifier.fillMaxSize()) {
+                                    openAlbum?.let { album ->
+                                        AlbumDetailScreen(
+                                            album = album,
+                                            songs = state.albumSongs,
+                                            isLoading = state.albumLoading,
+                                            onBack = { openAlbum = null },
+                                            onPlayTrack = { songs, startIndex ->
+                                                vm.playQueue(songs, startIndex)
+                                            },
+                                        )
+                                    } ?: run {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            IconButton(onClick = { showSettings = true }) {
+                                                Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                                            }
                                         }
+                                        LibraryScreen(
+                                            state = state,
+                                            coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
+                                            onAlbumClick = { album: Album ->
+                                                vm.loadAlbum(album.id)
+                                                openAlbum = album
+                                            },
+                                            onSearch = vm::search,
+                                        )
                                     }
-                                    LibraryScreen(
-                                        state = state,
-                                        coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
-                                        onAlbumClick = { album: Album ->
-                                            vm.loadAlbum(album.id)
-                                            openAlbum = album
-                                        },
-                                        onSearch = vm::search,
+                                }
+                            }
+                        }
+
+                        // The immersive sheet, floats over everything
+                        if (showSheet) {
+                            Box(Modifier.fillMaxSize()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.background,
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    NowPlayingSheet(
+                                        nowPlaying = state.nowPlaying,
+                                        controller = vm.controller,
+                                        onClose = { showSheet = false },
                                     )
                                 }
                             }
