@@ -1,5 +1,6 @@
-// SubsonicApi.kt — v0.0.1
-// v0.0.1: clean repaste (suspected truncation in repo copy broke SubsonicAuthInterceptor)
+// SubsonicApi.kt — v0.2.0
+// v0.0.1: clean repaste with auth interceptor
+// v0.2.0: feature — getArtistInfo2 endpoint (Last.fm biography for ArtistPage)
 package com.flames.flamecast.data
 
 import okhttp3.Interceptor
@@ -18,6 +19,9 @@ interface SubsonicApi {
 
     @GET("getArtist.view")
     suspend fun getArtist(@Query("id") id: String): SubsonicResponse
+
+    @GET("getArtistInfo2.view")
+    suspend fun getArtistInfo2(@Query("id") id: String): SubsonicResponse
 
     @GET("getAlbumList2.view")
     suspend fun getAlbumList2(
