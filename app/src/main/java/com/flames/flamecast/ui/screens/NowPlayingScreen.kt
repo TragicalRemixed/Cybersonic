@@ -1,8 +1,9 @@
-// NowPlayingScreen.kt — v0.1.1
-// v0.0.1: fix icon imports
-// v0.1.1: feature — live metadata from NowPlaying state, wired play/pause buttons
+// NowPlayingScreen.kt — v0.2.0
+// v0.1.1: live metadata
+// v0.2.0: feature — tap-to-open sheet (onClick param), cover thumbnail in bar
 package com.flames.flamecast.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -12,24 +13,35 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.flames.flamecast.ui.NowPlaying
 
 /**
- * Big square art, fat seek bar, three transport buttons — live version.
+ * Compact bottom bar; tapping anywhere except the buttons opens the full sheet.
  */
 @Composable
 fun NowPlayingBar(
     nowPlaying: NowPlaying,
     onToggle: () -> Unit,
     onNext: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier.fillMaxWidth().clickable(enabled = nowPlaying.title != "Nothing playing") { onOpen() }.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (nowPlaying.coverUrl != null) {
+                AsyncImage(
+                    model = nowPlaying.coverUrl,
+                    contentDescription = "Album art",
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(nowPlaying.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text(nowPlaying.artist ?: "", style = MaterialTheme.typography.bodySmall,
