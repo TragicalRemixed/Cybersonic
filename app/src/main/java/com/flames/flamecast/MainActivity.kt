@@ -1,6 +1,6 @@
-// MainActivity.kt — v0.4.1
-// v0.4.0: Albums/Artists tabs
-// v0.4.1: rename to ArtistList + list/grid toggle; tab label "Album Artists"
+// MainActivity.kt — v0.5.0
+// v0.4.1: ArtistList rename + toggle
+// v0.5.0: FEATURE — ArtistPage navigation from the album-artist list; total songs stat
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -36,6 +36,7 @@ import com.flames.flamecast.data.ServerRepository
 import com.flames.flamecast.ui.AppViewModel
 import com.flames.flamecast.ui.screens.AlbumDetailScreen
 import com.flames.flamecast.ui.screens.ArtistList
+import com.flames.flamecast.ui.screens.ArtistPage
 import com.flames.flamecast.ui.screens.LibraryScreen
 import com.flames.flamecast.ui.screens.NowPlayingBar
 import com.flames.flamecast.ui.screens.NowPlayingSheet
@@ -87,11 +88,12 @@ class MainActivity : ComponentActivity() {
                 val servers = ServerRepository(applicationContext)
                 var showSettings by remember { mutableStateOf(false) }
                 var openAlbum by remember { mutableStateOf<Album?>(null) }
+                var openArtist by remember { mutableStateOf<Artist?>(null) }
                 var showSheet by remember { mutableStateOf(false) }
-                var selectedTab by remember { mutableIntStateOf(0) }   // 0 = Albums, 1 = Album Artists
+                var selectedTab by remember { mutableIntStateOf(0) }
                 var artistGridMode by remember { mutableStateOf(true) }
 
-                LaunchedEffect(Unit) { vm.loadLibrary() }
+                LaunchedEffect(Unit) { vm.loadLibrary() })
 
                 Scaffold(bottomBar = {
                     NowPlayingBar(
@@ -118,7 +120,24 @@ class MainActivity : ComponentActivity() {
                             }
                             else -> {
                                 Column(Modifier.fillMaxSize()) {
-                                    openAlbum?.let { album ->
+                                    openArtist?.let { artist ->
+                                        val totalSongs = state.artistPageAlbums.sumOf { it.songCount }
+                                        ArtistPage(
+                                            artist = artist,
+                                            albums = state.artistPageAlbums,
+                                            info = state.artistPageInfo,
+                                            imageUrl = artist.imageUrl?.takeIf { it.isNotBlank() }
+                                                ?: artist.coverArt?.let { art ->
+                                                    state.servers.active?.let { p -> servers.coverUrl(p, art) }
+                                                },
+                                            coverUrl = { coverArt ->
+                                                state.servers.active?.let { p -> servers.coverUrl(p, coverArt) }
+                                            },
+                                            totalSongs = totalSongs,
+                                            isLoading = state.artistPageLoading,
+                                            onBack = { openArtist = null },
+                                        )
+                                    } ?: openAlbum?.let { album ->
                                         AlbumDetailScreen(
                                             album = album,
                                             songs = state.albumSongs,
@@ -173,8 +192,9 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 isGridView = artistGridMode,
                                                 onToggleView = { artistGridMode = !artistGridMode },
-                                                onArtistClick = { _: Artist ->
-                                                    // TODO: ArtistPage navigation (later milestone)
+                                                onArtistClick = { artist: Artist ->
+                                                    vm.loadArtistPage(artist.id)
+                                                    openArtist = artist
                                                 },
                                             )
                                         }
