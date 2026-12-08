@@ -5,6 +5,7 @@
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,7 @@ fun ArtistPage(
     totalSongs: Int,
     isLoading: Boolean,
     onBack: () -> Unit,
+    onAlbumClick: (Album) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
         // Hero: full-width rectangle, roughly the top third of the screen (~360dp tall
@@ -138,7 +140,7 @@ fun ArtistPage(
                     )
                 }
                 item(key = "row_$type") {
-                    LazyRowOfAlbums(typeAlbums, coverUrl)
+                    LazyRowOfAlbums(typeAlbums, coverUrl, onAlbumClick)
                 }
             }
         }
@@ -222,7 +224,16 @@ private fun stripBioFooter(bio: String): String =
 private fun LazyRowOfAlbums(
     albums: List<Album>,
     coverUrl: (String?) -> String?,
+    onAlbumClick: (Album) -> Unit,
 ) {
+    // ... LazyRow stays the same until:
+    items(albums, key = { it.id }) { album ->
+        Column(
+            Modifier.width(140.dp)
+                .clickable { onAlbumClick(album) },   // ← added
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // ... rest unchanged
     LazyRow(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
