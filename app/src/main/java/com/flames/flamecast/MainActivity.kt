@@ -181,7 +181,6 @@ class MainActivity : ComponentActivity() {
                                                 vm.loadAlbum(album.id)
                                                 openAlbum = album
                                             },
-                                            onSearch = vm::search,
                                         )
                                         2 -> SettingsScreen(
                                             servers = state.servers,
