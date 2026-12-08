@@ -1,6 +1,6 @@
-// MainActivity.kt — v0.3.0
-// v0.2.1: fix album detail insets
-// v0.3.0: FEATURE — Now Playing sheet (tap bottom bar), cover art wiring, versionName 0.2.0
+// MainActivity.kt — v0.3.1
+// v0.3.0: Now Playing sheet + versionName 0.2.0
+// v0.3.1: wire album hero art + playing-track highlight into AlbumDetailScreen
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -19,8 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,6 +116,10 @@ class MainActivity : ComponentActivity() {
                                             album = album,
                                             songs = state.albumSongs,
                                             isLoading = state.albumLoading,
+                                            coverUrl = state.servers.active?.let { p ->
+                                                servers.coverUrl(p, album.coverArt)
+                                            },
+                                            playingSongId = state.nowPlaying.mediaId,
                                             onBack = { openAlbum = null },
                                             onPlayTrack = { songs, startIndex ->
                                                 vm.playQueue(songs, startIndex)
