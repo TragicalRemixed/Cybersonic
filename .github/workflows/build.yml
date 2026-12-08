@@ -34,5 +34,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: flamecast-release-apk
+          name: cybersonic-release-apk
           path: app/build/outputs/apk/release/*.apk
