@@ -1,6 +1,7 @@
-// AppViewModel.kt — v0.3.1
-// v0.3.0: Now Playing sheet support (cover art, prev/shuffle/repeat)
-// v0.3.1: expose mediaId in NowPlaying (album view highlight for playing track)
+// AppViewModel.kt — v0.4.0
+// v0.3.1: expose mediaId for playing-track highlight
+// v0.4.0: fix startup race — library now auto-loads when the saved server profile arrives from DataStore
+//         (was: loadLibrary fired before DataStore emitted, so nothing loaded until manual Save)
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -48,6 +49,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** mediaId -> authenticated cover URL, built when a queue is enqueued */
     private val coverMap = mutableMapOf<String, String>()
 
+    /** Guards against re-loading the library on every DataStore emission */
+    private var libraryLoadedForProfile: ServerProfile? = null
+
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
 
@@ -56,8 +60,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
+            var firstEmission = true
             servers.state.collect { s ->
                 _ui.value = _ui.value.copy(servers = s)
+
+                // Auto-load the library once a saved profile is available:
+                // - on cold start, the first emission carrying a non-null active profile
+                // - after a Save, when the profile object changes
+                val active = s.active
+                if (active != null && active.baseUrl.isNotBlank() &&
+                    active != libraryLoadedForProfile && firstEmission) {
+                    libraryLoadedForProfile = active
+                    firstEmission = false
+                    loadLibrary()
+                } else if (active != null && active != libraryLoadedForProfile &&
+                           active.baseUrl.isNotBlank()) {
+                    // Profile changed later (re-save): reload too
+                    libraryLoadedForProfile = active
+                    loadLibrary()
+                }
             }
         }
         viewModelScope.launch { buildController() }
