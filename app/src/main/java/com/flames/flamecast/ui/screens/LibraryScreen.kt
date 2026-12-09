@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -33,6 +35,11 @@ fun LibraryScreen(
     onAlbumClick: (Album) -> Unit,
 ) {
     var sortMode by rememberSaveable { mutableStateOf(SortOption.ALPHABETICAL) }
+
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(sortMode) {                       // ← ADD these three lines
+        gridState.animateScrollToItem(0)
+    }
 
     Column(Modifier.fillMaxSize()) {
         FilterSortBar(
@@ -68,7 +75,10 @@ fun LibraryScreen(
                             .thenBy { it.name.lowercase() },
                     )
             }
-            LazyVerticalGrid(columns = GridCells.Adaptive(140.dp)) {
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Adaptive(140.dp),
+            ) {
                 items(sorted, key = { it.id }) { album ->
                     AlbumCell(album, coverUrl, onAlbumClick)
                 }
