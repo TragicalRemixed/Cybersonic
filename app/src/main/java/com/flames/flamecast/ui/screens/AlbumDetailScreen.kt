@@ -1,6 +1,9 @@
-// AlbumDetailScreen.kt — v0.1.0
+// AlbumDetailScreen.kt — v0.1.3
 // v0.0.0 birth
 // v0.1.0: redesign — hero cover art, big title/artist, genre/year meta, yellow Play pill, playing-track highlight
+// v0.1.1: real genres in meta (was hardcoded "Heavy Metal")
+// v0.1.2: release date YYYY-MM-DD with year fallback
+// v0.1.3: releaseDate parsed as {year,month,day} object (server contract fix) — full-file clean paste
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.clickable
@@ -81,35 +84,37 @@ fun AlbumDetailScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, // neon teal
                 )
-           // Meta: real genres, then release date (YYYY-MM-DD) or year fallback
-               val genreNames = album.genres
-                   .mapNotNull { it.name }
-                   .filter { it.isNotBlank() }
-                   .joinToString(" · ")
 
-           // releaseDate arrives as {year, month, day} object; created as ISO datetime
-               val rd = album.releaseDate
-               val dateLabel = if (rd?.year != null) {
-                   listOfNotNull(
-                       rd.year.toString(),
-                       rd.month?.toString()?.padStart(2, '0'),
-                       rd.day?.toString()?.padStart(2, '0'),
-                   ).joinToString("-")
-               } else {
-                    album.created?.take(10)?.takeIf { it.length == 10 } ?: album.year?.toString()
-                     }
+                // Meta: real genres, then release date (YYYY-MM-DD) or year fallback
+                val genreNames = album.genres
+                    .mapNotNull { it.name }
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
 
-               val meta = listOfNotNull(
-                   genreNames.takeIf { it.isNotEmpty() },
-                   dateLabel,
-                   ).joinToString(" • ")
+                // releaseDate arrives as {year, month, day} object; created as ISO datetime
+                val rd = album.releaseDate
+                val dateLabel = if (rd?.year != null) {
+                    listOfNotNull(
+                        rd.year.toString(),
+                        rd.month?.let { "%02d".format(it) },
+                        rd.day?.let { "%02d".format(it) },
+                    ).joinToString("-")
+                } else {
+                    album.created?.take(10)?.takeIf { it.length == 10 }
+                        ?: album.year?.toString()
+                }
 
-               if (meta.isNotEmpty()) {
-                   Text(
-                      meta,
-                      fontSize = 13.sp,
-                      color = MaterialTheme.colorScheme.outline,
-                      modifier = Modifier.padding(top = 4.dp),
+                val meta = listOfNotNull(
+                    genreNames.takeIf { it.isNotEmpty() },
+                    dateLabel,
+                ).joinToString(" • ")
+
+                if (meta.isNotEmpty()) {
+                    Text(
+                        meta,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
