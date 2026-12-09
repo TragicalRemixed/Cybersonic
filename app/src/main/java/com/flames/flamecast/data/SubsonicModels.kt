@@ -54,6 +54,13 @@ data class SubsonicResponse(
 data class Genre(val name: String? = null)
 
 @Serializable
+data class ReleaseDate(
+    val year: Int? = null,
+    val month: Int? = null,
+    val day: Int? = null,
+)
+
+@Serializable
 data class ArtistInfo2(
     val biography: String? = null,
     val musicBrainzId: String? = null,
@@ -94,13 +101,13 @@ data class Album(
     val songCount: Int = 0,
     val year: Int? = null,
     @SerialName("releaseDate")
-    val releaseDate: String? = null,
-    val created: String? = null,
-    val duration: Int = 0,
-    val song: List<Song> = emptyList(),
-    val genres: List<Genre> = emptyList(),
+        val releaseDate: ReleaseDate? = null,,
+        val created: String? = null,
+        val duration: Int = 0,
+        val song: List<Song> = emptyList(),
+        val genres: List<Genre> = emptyList(),
     @SerialName("releaseTypes")
-    val releaseTypes: List<String> = emptyList(),
+        val releaseTypes: List<String> = emptyList(),
 )
 
 @Serializable
