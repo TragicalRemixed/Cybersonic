@@ -1,6 +1,7 @@
-// LibraryScreen.kt — v0.2.0
+// LibraryScreen.kt — v0.2.1
 // v0.1.1: removed — search bar deleted per product decision; albums-only wall
 // v0.2.0: FilterSortBar — sort by alphabet / total plays / release date
+// v0.2.1: fix — full-file clean paste; wall uses state.albums (full library, not recent page)
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.clickable
@@ -54,9 +55,18 @@ fun LibraryScreen(
 
         if (state.albums.isNotEmpty()) {
             val sorted = when (sortMode) {
-                SSortOption.ALPHABETICAL -> state.albums.sortedBy { it.name.lowercase() }
-                SortOption.TOTAL_PLAYS -> state.albums.sortedWith(...)
-                SortOption.RELEASE_DATE -> state.albums.sortedWith(...)
+                SortOption.ALPHABETICAL ->
+                    state.albums.sortedBy { it.name.lowercase() }
+                SortOption.TOTAL_PLAYS ->
+                    state.albums.sortedWith(
+                        compareByDescending<Album> { it.playCount ?: 0L }
+                            .thenBy { it.name.lowercase() },
+                    )
+                SortOption.RELEASE_DATE ->
+                    state.albums.sortedWith(
+                        compareByDescending<Album> { it.releaseDate?.year ?: it.year ?: 0 }
+                            .thenBy { it.name.lowercase() },
+                    )
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(140.dp)) {
                 items(sorted, key = { it.id }) { album ->
