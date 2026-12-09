@@ -93,7 +93,6 @@ data class Album(
     val coverArt: String? = null,
     val songCount: Int = 0,
     val year: Int? = null,
-    val year: Int? = null,
     @SerialName("releaseDate")
     val releaseDate: String? = null,
     val created: String? = null,
