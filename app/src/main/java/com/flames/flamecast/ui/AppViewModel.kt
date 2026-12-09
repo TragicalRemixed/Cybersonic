@@ -157,7 +157,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var offset = 0
             while (true) {
                 val page = api.getAlbumList2(
-                    type = "alphabetical",
+                    type = "alphabeticalByName",
                     size = pageSize,
                     offset = offset,
                 ).body.albums?.album.orEmpty()
