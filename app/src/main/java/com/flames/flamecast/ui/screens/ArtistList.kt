@@ -1,7 +1,9 @@
-// ArtistList.kt — v0.0.0 (renamed from ArtistGridScreen before any renaming debt piled up)
+// ArtistList.kt — v0.1.0
+// v0.0.0 (renamed from ArtistGridScreen before any renaming debt piled up)
 // Alphabetical Album Artist list with a grid/list toggle:
 //  - GRID: circular 96dp images, centered names
 //  - LIST: compact rows, small circular avatar left, name + album count right
+// v0.1.0: FilterSortBar — sort by alphabet / total plays
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.background
@@ -21,6 +23,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,43 +45,64 @@ fun ArtistList(
     onToggleView: () -> Unit,
     onArtistClick: (Artist) -> Unit,
 ) {
-    // Alphabetical, case-insensitive
-    val sorted = artists.sortedBy { it.name.lowercase() }
+    var sortMode by rememberSaveable { mutableStateOf(SortOption.ALPHABETICAL) }
 
-    Box(Modifier.fillMaxSize()) {
-        if (isGridView) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(110.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(sorted, key = { it.id }) { artist ->
-                    ArtistGridCell(artist, imageUrl, onArtistClick)
-                }
-            }
-        } else {
-            LazyColumn(Modifier.fillMaxSize()) {
-                listItems(sorted, key = { it.id }) { artist ->
-                    ArtistListRow(artist, imageUrl, onArtistClick)
-                }
-            }
-        }
-
-        // Floating view-toggle button, bottom-right
-        IconButton(
-            onClick = onToggleView,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = CircleShape,
-                ),
-        ) {
-            Icon(
-                if (isGridView) Icons.Filled.ViewList else Icons.Filled.GridView,
-                contentDescription = if (isGridView) "Switch to list" else "Switch to grid",
-                tint = MaterialTheme.colorScheme.primary,
+    val sorted = when (sortMode) {
+        SortOption.ALPHABETICAL ->
+            artists.sortedBy { it.name.lowercase() }
+        SortOption.TOTAL_PLAYS ->
+            artists.sortedWith(
+                compareByDescending<Artist> { it.playCount ?: 0L }
+                    .thenBy { it.name.lowercase() },
             )
+        else -> artists.sortedBy { it.name.lowercase() }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        FilterSortBar(
+            current = sortMode,
+            options = listOf(
+                SortOption.ALPHABETICAL,
+                SortOption.TOTAL_PLAYS,
+            ),
+            onSelected = { sortMode = it },
+        )
+
+        Box(Modifier.fillMaxSize()) {
+            if (isGridView) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(110.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(sorted, key = { it.id }) { artist ->
+                        ArtistGridCell(artist, imageUrl, onArtistClick)
+                    }
+                }
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    listItems(sorted, key = { it.id }) { artist ->
+                        ArtistListRow(artist, imageUrl, onArtistClick)
+                    }
+                }
+            }
+
+            // Floating view-toggle button, bottom-right
+            IconButton(
+                onClick = onToggleView,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = CircleShape,
+                    ),
+            ) {
+                Icon(
+                    if (isGridView) Icons.Filled.ViewList else Icons.Filled.GridView,
+                    contentDescription = if (isGridView) "Switch to list" else "Switch to grid",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }
