@@ -1,9 +1,10 @@
-// ArtistList.kt — v0.1.0
+// ArtistList.kt — v0.1.1
 // v0.0.0 (renamed from ArtistGridScreen before any renaming debt piled up)
 // Alphabetical Album Artist list with a grid/list toggle:
 //  - GRID: circular 96dp images, centered names
 //  - LIST: compact rows, small circular avatar left, name + album count right
 // v0.1.0: FilterSortBar — sort by alphabet / total plays
+// v0.1.1: TOTAL_PLAYS uses derived artistPlayCounts map (server index lacks playCount)
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.background
@@ -40,6 +41,7 @@ import com.flames.flamecast.data.Artist
 @Composable
 fun ArtistList(
     artists: List<Artist>,
+    artistPlayCounts: Map<String, Long>,
     imageUrl: (Artist) -> String?,
     isGridView: Boolean,
     onToggleView: () -> Unit,
@@ -52,7 +54,7 @@ fun ArtistList(
             artists.sortedBy { it.name.lowercase() }
         SortOption.TOTAL_PLAYS ->
             artists.sortedWith(
-                compareByDescending<Artist> { it.playCount ?: 0L }
+                compareByDescending<Artist> { artistPlayCounts[it.id] ?: it.playCount ?: 0L }
                     .thenBy { it.name.lowercase() },
             )
         else -> artists.sortedBy { it.name.lowercase() }
