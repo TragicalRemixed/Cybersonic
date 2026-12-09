@@ -1,6 +1,8 @@
-// AppViewModel.kt — v0.5.2
+// AppViewModel.kt — v0.6.0
 // v0.5.1: clean sequential loadArtistPage
 // v0.5.2: clearTestMessage (resets stale ping text when revisiting Settings tab)
+// v0.6.0: full library — getAlbumList2 paginated (all albums, not just recent 20);
+//         albums field added to UiState; artistPlayCounts derived from album plays
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -31,6 +33,8 @@ data class UiState(
     val servers: ServersState = ServersState(emptyList(), 0),
     val artists: List<Artist> = emptyList(),
     val recentAlbums: List<Album> = emptyList(),
+    val albums: List<Album> = emptyList(),                     // FULL library wall
+    val artistPlayCounts: Map<String, Long> = emptyMap(),      // artistId -> summed album plays
     val searchResults: SubsonicResponse.Body.SearchResult3? = null,
     val albumSongs: List<Song> = emptyList(),
     val albumLoading: Boolean = false,
@@ -146,7 +150,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val artists = api.getArtists().body.artists?.index.orEmpty().flatMap { it.artist }
             val recent = api.getAlbumList2(type = "recent").body.albums?.album.orEmpty()
-            _ui.value = _ui.value.copy(artists = artists, recentAlbums = recent, isLoading = false)
+
+            // Full library wall: page through getAlbumList2 until the server stops serving.
+            val pageSize = 500
+            val all = mutableListOf<Album>()
+            var offset = 0
+            while (true) {
+                val page = api.getAlbumList2(
+                    type = "alphabetical",
+                    size = pageSize,
+                    offset = offset,
+                ).body.albums?.album.orEmpty()
+                if (page.isEmpty()) break
+                all += page
+                if (page.size < pageSize) break
+                offset += pageSize
+            }
+
+            // Derive artist play counts from album play counts (artist index doesn't send them).
+            val playCounts = mutableMapOf<String, Long>()
+            all.forEach { album ->
+                val aid = album.artistId ?: return@forEach
+                val plays = album.playCount ?: 0L
+                playCounts[aid] = (playCounts[aid] ?: 0L) + plays
+            }
+
+            _ui.value = _ui.value.copy(
+                artists = artists,
+                recentAlbums = recent,
+                albums = all,
+                artistPlayCounts = playCounts,
+                isLoading = false,
+            )
         } catch (e: Exception) {
             _ui.value = _ui.value.copy(isLoading = false, error = e.message)
         }
