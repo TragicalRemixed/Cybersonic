@@ -93,10 +93,15 @@ data class Album(
     val coverArt: String? = null,
     val songCount: Int = 0,
     val year: Int? = null,
+    val year: Int? = null,
+    @SerialName("releaseDate")
+    val releaseDate: String? = null,
+    val created: String? = null,
     val duration: Int = 0,
     val song: List<Song> = emptyList(),
     val genres: List<Genre> = emptyList(),
-    @SerialName("releaseTypes") val releaseTypes: List<String> = emptyList(),
+    @SerialName("releaseTypes")
+    val releaseTypes: List<String> = emptyList(),
 )
 
 @Serializable
