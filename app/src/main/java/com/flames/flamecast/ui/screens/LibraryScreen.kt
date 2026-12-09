@@ -52,20 +52,11 @@ fun LibraryScreen(
             )
         }
 
-        if (state.recentAlbums.isNotEmpty()) {
+        if (state.albums.isNotEmpty()) {
             val sorted = when (sortMode) {
-                SortOption.ALPHABETICAL ->
-                    state.recentAlbums.sortedBy { it.name.lowercase() }
-                SortOption.TOTAL_PLAYS ->
-                    state.recentAlbums.sortedWith(
-                        compareByDescending<Album> { it.playCount ?: 0L }
-                            .thenBy { it.name.lowercase() },
-                    )
-                SortOption.RELEASE_DATE ->
-                    state.recentAlbums.sortedWith(
-                        compareByDescending<Album> { it.releaseDate?.year ?: it.year ?: 0 }
-                            .thenBy { it.name.lowercase() },
-                    )
+                SSortOption.ALPHABETICAL -> state.albums.sortedBy { it.name.lowercase() }
+                SortOption.TOTAL_PLAYS -> state.albums.sortedWith(...)
+                SortOption.RELEASE_DATE -> state.albums.sortedWith(...)
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(140.dp)) {
                 items(sorted, key = { it.id }) { album ->
