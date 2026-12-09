@@ -32,6 +32,7 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true) // pause when headphones unplugged
             .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setBackBufferAllocationMode(C.BACK_BUFFER_ALLOCATION_MODE_RETAIN)
             .build()
 
         mediaSession = MediaSession.Builder(this, player).build()
