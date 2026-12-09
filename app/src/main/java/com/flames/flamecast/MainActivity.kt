@@ -174,6 +174,7 @@ class MainActivity : ComponentActivity() {
                                     when (selectedTab) {
                                         0 -> ArtistList(
                                             artists = state.artists,
+                                            artistPlayCounts = state.artistPlayCounts,
                                             imageUrl = { artist: Artist ->
                                                 artist.imageUrl?.takeIf { it.isNotBlank() }
                                                     ?: artist.coverArt?.let { art ->
