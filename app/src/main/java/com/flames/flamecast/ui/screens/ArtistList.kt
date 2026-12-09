@@ -48,6 +48,12 @@ fun ArtistList(
     onArtistClick: (Artist) -> Unit,
 ) {
     var sortMode by rememberSaveable { mutableStateOf(SortOption.ALPHABETICAL) }
+    val gridState = rememberLazyGridState()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(sortMode) {
+        gridState.scrollToItem(0)
+        listState.scrollToItem(0)
+}
 
     val sorted = when (sortMode) {
         SortOption.ALPHABETICAL ->
@@ -73,6 +79,7 @@ fun ArtistList(
         Box(Modifier.fillMaxSize()) {
             if (isGridView) {
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Adaptive(110.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -81,7 +88,7 @@ fun ArtistList(
                     }
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     listItems(sorted, key = { it.id }) { artist ->
                         ArtistListRow(artist, imageUrl, onArtistClick)
                     }
