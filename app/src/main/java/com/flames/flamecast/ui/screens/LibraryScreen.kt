@@ -1,6 +1,6 @@
-// LibraryScreen.kt — v0.1.1
-// v0.1.0: search bar (non-functional, hardcoded empty value)
+// LibraryScreen.kt — v0.2.0
 // v0.1.1: removed — search bar deleted per product decision; albums-only wall
+// v0.2.0: FilterSortBar — sort by alphabet / total plays / release date
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.clickable
@@ -10,6 +10,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -27,22 +31,50 @@ fun LibraryScreen(
     coverUrl: (String?) -> String?,
     onAlbumClick: (Album) -> Unit,
 ) {
-    if (state.error != null) {
-        Text(
-            state.error,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(16.dp),
-        )
-    }
+    var sortMode by rememberSaveable { mutableStateOf(SortOption.ALPHABETICAL) }
 
-    if (state.recentAlbums.isNotEmpty()) {
-        LazyVerticalGrid(columns = GridCells.Adaptive(140.dp)) {
-            items(state.recentAlbums, key = { it.id }) { album ->
-                AlbumCell(album, coverUrl, onAlbumClick)
-            }
+    Column(Modifier.fillMaxSize()) {
+        FilterSortBar(
+            current = sortMode,
+            options = listOf(
+                SortOption.ALPHABETICAL,
+                SortOption.TOTAL_PLAYS,
+                SortOption.RELEASE_DATE,
+            ),
+            onSelected = { sortMode = it },
+        )
+
+        if (state.error != null) {
+            Text(
+                state.error,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(16.dp),
+            )
         }
-    } else if (!state.isLoading) {
-        Text("No albums yet — check server settings", modifier = Modifier.padding(16.dp))
+
+        if (state.recentAlbums.isNotEmpty()) {
+            val sorted = when (sortMode) {
+                SortOption.ALPHABETICAL ->
+                    state.recentAlbums.sortedBy { it.name.lowercase() }
+                SortOption.TOTAL_PLAYS ->
+                    state.recentAlbums.sortedWith(
+                        compareByDescending<Album> { it.playCount ?: 0L }
+                            .thenBy { it.name.lowercase() },
+                    )
+                SortOption.RELEASE_DATE ->
+                    state.recentAlbums.sortedWith(
+                        compareByDescending<Album> { it.releaseDate?.year ?: it.year ?: 0 }
+                            .thenBy { it.name.lowercase() },
+                    )
+            }
+            LazyVerticalGrid(columns = GridCells.Adaptive(140.dp)) {
+                items(sorted, key = { it.id }) { album ->
+                    AlbumCell(album, coverUrl, onAlbumClick)
+                }
+            }
+        } else if (!state.isLoading) {
+            Text("No albums yet — check server settings", modifier = Modifier.padding(16.dp))
+        }
     }
 }
 
