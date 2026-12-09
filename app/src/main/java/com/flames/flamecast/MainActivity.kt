@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -172,9 +169,7 @@ class MainActivity : ComponentActivity() {
                                                 selectedTab = 2
                                                 vm.clearTestMessage()
                                             },
-                                            text = { Text("Settings") },
-                                            icon = { Icon(Icons.Filled.Settings, contentDescription = "Settings") },
-                                        )
+                                            text = { Text("Settings") },                                        )
                                     }
                                     when (selectedTab) {
                                         0 -> ArtistList(
