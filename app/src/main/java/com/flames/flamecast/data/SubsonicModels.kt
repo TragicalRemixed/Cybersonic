@@ -103,9 +103,6 @@ data class Album(
     @SerialName("releaseDate")
         val releaseDate: ReleaseDate? = null,,
         val created: String? = null,
-        val duration: Int = 0,
-        val song: List<Song> = emptyList(),
-        val genres: List<Genre> = emptyList(),
     @SerialName("releaseTypes")
         val releaseTypes: List<String> = emptyList(),
 )
