@@ -1,6 +1,7 @@
 // SubsonicModels.kt — v0.2.0
 // v0.1.3: Artist gets artistImageUrl
 // v0.2.0: feature — Album gets genres + releaseTypes (OpenSubsonic, fed by Picard tags); ArtistInfo2 for biography
+// v.02.2: fix - remove double comma and polish lines
 package com.flames.flamecast.data
 
 import kotlinx.serialization.SerialName
@@ -100,11 +101,10 @@ data class Album(
     val coverArt: String? = null,
     val songCount: Int = 0,
     val year: Int? = null,
-    @SerialName("releaseDate")
-        val releaseDate: ReleaseDate? = null,,
-        val created: String? = null,
-    @SerialName("releaseTypes")
-        val releaseTypes: List<String> = emptyList(),
+    val year: Int? = null,
+    @SerialName("releaseDate") val releaseDate: ReleaseDate? = null,
+    val created: String? = null,
+    @SerialName("releaseTypes") val releaseTypes: List<String> = emptyList(),
 )
 
 @Serializable
