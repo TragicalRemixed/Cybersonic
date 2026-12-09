@@ -87,9 +87,17 @@ fun AlbumDetailScreen(
                    .filter { it.isNotBlank() }
                    .joinToString(" · ")
 
-           // releaseDate arrives as YYYY-MM-DD; created as ISO datetime — take the date part
-               val releaseDate = album.releaseDate?.take(10)?.takeIf { it.length == 10 }
-               val dateLabel = releaseDate ?: album.created?.take(10)?.takeIf { it.length == 10 } ?: album.year?.toString()
+           // releaseDate arrives as {year, month, day} object; created as ISO datetime
+               val rd = album.releaseDate
+               val dateLabel = if (rd?.year != null) {
+                   listOfNotNull(
+                       rd.year.toString(),
+                       rd.month?.toString()?.padStart(2, '0'),
+                       rd.day?.toString()?.padStart(2, '0'),
+                   ).joinToString("-")
+               } else {
+                    album.created?.take(10)?.takeIf { it.length == 10 } ?: album.year?.toString()
+                     }
 
                val meta = listOfNotNull(
                    genreNames.takeIf { it.isNotEmpty() },
