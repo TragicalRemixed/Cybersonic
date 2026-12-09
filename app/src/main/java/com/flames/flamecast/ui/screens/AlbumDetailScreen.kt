@@ -81,12 +81,27 @@ fun AlbumDetailScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, // neon teal
                 )
-                if (album.year != null) {
-                    Text(
-                        "Heavy Metal • ${album.year}",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(top = 4.dp),
+           // Meta: real genres, then release date (YYYY-MM-DD) or year fallback
+               val genreNames = album.genres
+                   .mapNotNull { it.name }
+                   .filter { it.isNotBlank() }
+                   .joinToString(" · ")
+
+           // releaseDate arrives as YYYY-MM-DD; created as ISO datetime — take the date part
+               val releaseDate = album.releaseDate?.take(10)?.takeIf { it.length == 10 }
+               val dateLabel = releaseDate ?: album.created?.take(10)?.takeIf { it.length == 10 } ?: album.year?.toString()
+
+               val meta = listOfNotNull(
+                   genreNames.takeIf { it.isNotEmpty() },
+                   dateLabel,
+                   ).joinToString(" • ")
+
+               if (meta.isNotEmpty()) {
+                   Text(
+                      meta,
+                      fontSize = 13.sp,
+                      color = MaterialTheme.colorScheme.outline,
+                      modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
