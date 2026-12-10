@@ -181,7 +181,6 @@ class MainActivity : ComponentActivity() {
                                                 vm.clearTestMessage()
                                             },
                                             text = { Text("Settings") },
-                                            icon = { Icon(Icons.Filled.Settings, contentDescription = "Settings") },
                                         )
                                     }
                                     when (selectedTab) {
