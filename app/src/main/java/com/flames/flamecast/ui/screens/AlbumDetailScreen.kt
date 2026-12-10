@@ -1,9 +1,12 @@
-// AlbumDetailScreen.kt — v0.3.0
+// AlbumDetailScreen.kt — v0.4.0
 // v0.2.0: LANDSCAPE — two-pane: hero+info left, tracklist right (portrait unchanged)
 // v0.3.0: DISC SPLITS — multi-disc albums get crimson "Disc N" headers; portrait + landscape both
+// v0.4.0: CYBER FRAME — yellow corner brackets + border, crimson tactical header on the tracklist panel
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,8 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +53,110 @@ fun AlbumDetailScreen(
         LandscapeAlbumDetail(album, songs, isLoading, coverUrl, playingSongId, onBack, onPlayTrack)
     } else {
         PortraitAlbumDetail(album, songs, isLoading, coverUrl, playingSongId, onBack, onPlayTrack)
+    }
+}
+
+// ---------- Cyber-frame decoration ----------
+
+/** Length of one arm of a corner bracket, in dp. */
+private const val BRACKET_ARM_DP = 16
+
+/** Draws L-shaped corner brackets: top-start and bottom-end, plus a thin outline. */
+private fun Modifier.cyberFrame(
+    bracket: Color,
+    outline: Color,
+    strokeWidth: Float = 3f,
+): Modifier = this.then(
+    Modifier.drawWithContentCompat(bracket, outline, strokeWidth)
+)
+
+private fun Modifier.drawWithContentCompat(
+    bracket: Color,
+    outline: Color,
+    strokeWidth: Float,
+): Modifier = this.then(
+    androidx.compose.ui.draw.drawBehind {
+        val arm = BRACKET_ARM_DP.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val sw = strokeWidth.dp.toPx()
+
+        // Thin border around the whole panel
+        drawRect(
+            color = outline,
+            style = Stroke(width = 1.dp.toPx()),
+        )
+
+        // Top-left bracket
+        drawLine(bracket, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = sw)
+        drawLine(bracket, Offset(0f, 0f), Offset(0f, arm), strokeWidth = sw)
+        // Bottom-right bracket
+        drawLine(bracket, Offset(w, h), Offset(w - arm, h), strokeWidth = sw)
+        drawLine(bracket, Offset(w, h), Offset(w, h - arm), strokeWidth = sw)
+    }
+)
+
+/**
+ * Tactical tracklist panel: bordered surface, corner brackets, mono micro-header
+ * with song count and total duration on the right.
+ */
+@Composable
+private fun TrackManifest(
+    album: Album,
+    songs: List<Song>,
+    content: @Composable () -> Unit,
+) {
+    val bracket = MaterialTheme.colorScheme.primary        // acid yellow
+    val outline = MaterialTheme.colorScheme.outline        // thin grey border
+    val header = MaterialTheme.colorScheme.tertiary        // crimson
+
+    val totalSeconds = songs.sumOf { it.duration }
+    val manifestText = "TRACK MANIFEST // ${album.name.uppercase()}"
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+            .cyberFrame(bracket, outline)
+            .padding(6.dp),
+    ) {
+        // Tactical header row: manifest title + stats
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                manifestText,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp,
+                color = header,
+                maxLines = 1,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "${songs.size} TRK · ${totalSeconds / 60} MIN",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+
+        // Divider under header
+        HorizontalDivider(
+            color = outline,
+            thickness = 0.5.dp,
+            modifier = Modifier.padding(horizontal = 10.dp),
+        )
+
+        content()
     }
 }
 
@@ -114,18 +227,20 @@ private fun LandscapeAlbumDetail(
             }
         }
 
-        // RIGHT pane: tracklist, scrollable, disc-split
-        TracksList(
-            songs = songs,
-            isLoading = isLoading,
-            playingSongId = playingSongId,
-            onPlayTrack = onPlayTrack,
-            modifier = Modifier.weight(0.62f),
-        )
+        // RIGHT pane: cyber-framed track manifest, scrollable, disc-split
+        TrackManifest(album, songs) {
+            TracksList(
+                songs = songs,
+                isLoading = isLoading,
+                playingSongId = playingSongId,
+                onPlayTrack = onPlayTrack,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
-// ---------- PORTRAIT: unchanged stacked layout ----------
+// ---------- PORTRAIT: stacked layout with framed tracklist ----------
 
 @Composable
 private fun PortraitAlbumDetail(
@@ -208,8 +323,26 @@ private fun PortraitAlbumDetail(
             }
         }
 
-        // Tracklist, disc-split
-        DiscSplitTracks(songs, isLoading, playingSongId, onPlayTrack)
+        // Cyber-framed track manifest (disc-split tracks inside)
+        item(key = "manifest") {
+            TrackManifest(album, songs) {
+                // Height must be bounded for the inner LazyColumn: cap it so the
+                // outer LazyColumn keeps scrolling naturally.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 640.dp)
+                ) {
+                    TracksList(
+                        songs = songs,
+                        isLoading = isLoading,
+                        playingSongId = playingSongId,
+                        onPlayTrack = onPlayTrack,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
 
         item(key = "footer") { Spacer(Modifier.height(24.dp)) }
     }
@@ -307,7 +440,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.DiscSplitTracks(
     }
 }
 
-/** Scrollable tracklist — the right pane in landscape, disc-split. */
+/** Scrollable tracklist — inside the manifest panel, disc-split. */
 @Composable
 private fun TracksList(
     songs: List<Song>,
@@ -318,7 +451,7 @@ private fun TracksList(
 ) {
     LazyColumn(modifier.fillMaxSize()) {
         DiscSplitTracks(songs, isLoading, playingSongId, onPlayTrack)
-        item(key = "footer") { Spacer(Modifier.height(24.dp)) }
+        item(key = "footer") { Spacer(Modifier.height(12.dp)) }
     }
 }
 
