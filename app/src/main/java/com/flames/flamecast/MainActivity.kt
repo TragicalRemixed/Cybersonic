@@ -1,9 +1,10 @@
-// MainActivity.kt — v0.6.4
+// MainActivity.kt — v0.6.5
 // v0.6.0: header deleted, Artists|Albums|Settings tabs
 // v0.6.1: fix — Settings tab onClick: statements on separate lines (was comma-separated, syntax error)
 // v0.6.2: LibraryScreen call updated — onSearch removed (search bar deleted)
 // v0.6.3: BackHandler — system back gesture closes sheet/album/artist before exit
 // v0.6.4: album detail takes precedence over artist page (album opened from artist page)
+// v0.6.5: rotation survives — nav state kept as savable IDs, objects resurrected from library state
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -15,6 +16,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -84,45 +88,25 @@ class MainActivity : ComponentActivity() {
                 val vm: AppViewModel = viewModel()
                 val state by vm.ui.collectAsState()
                 val servers = ServerRepository(applicationContext)
+
+                // Navigation survives rotation: IDs are saved, objects resurrected.
                 var openAlbumId by rememberSaveable { mutableStateOf<String?>(null) }
                 var openArtistId by rememberSaveable { mutableStateOf<String?>(null) }
                 var showSheet by rememberSaveable { mutableStateOf(false) }
 
-                // Resurrect navigation targets after rotation: IDs survive, objects rebuild
                 val openAlbum = openAlbumId?.let { id -> state.albums.firstOrNull { it.id == id } }
                 val openArtist = openArtistId?.let { id -> state.artists.firstOrNull { it.id == id } }
-                
+
                 // Tabs: 0 = Artists, 1 = Albums, 2 = Settings
-                var selectedTab by remember { mutableIntStateOf(0) }
-                var artistGridMode by remember { mutableStateOf(true) }
+                var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+                var artistGridMode by rememberSaveable { mutableStateOf(true) }
 
                 // Back stack, manually: close topmost thing first.
                 // Peel order: Now Playing sheet > Album page > Artist page > exit app.
                 // (Last enabled BackHandler wins.)
+                BackHandler(enabled = showSheet) { showSheet = false }
                 BackHandler(enabled = openArtist != null) { openArtistId = null }
                 BackHandler(enabled = openAlbum != null) { openAlbumId = null }
-
-                // Artist tapped (Artists tab):   
-                onArtistClick = { artist: Artist ->
-                    vm.loadArtistPage(artist.id)
-                    openArtistId = artist.id
-                },
-
-                // Album tapped (wall):
-                onAlbumClick = { album: Album ->
-                    vm.loadAlbum(album.id)
-                    openAlbumId = album.id
-                },
-
-                // Album tapped (from artist page):
-                onAlbumClick = { album: Album ->
-                    vm.loadAlbum(album.id)
-                    openAlbumId = album.id
-                },
-
-                // Back callbacks inside the screens:
-                onBack = { openAlbumId = null },   // AlbumDetailScreen
-                onBack = { openArtistId = null },  // ArtistPage
 
                 // NOTE: library auto-loads via AppViewModel once the saved profile
                 // arrives from DataStore (see AppViewModel v0.4.0+).
@@ -148,7 +132,7 @@ class MainActivity : ComponentActivity() {
                                         servers.coverUrl(p, album.coverArt)
                                     },
                                     playingSongId = state.nowPlaying.mediaId,
-                                    onBack = { openAlbum = null },
+                                    onBack = { openAlbumId = null },
                                     onPlayTrack = { songs, startIndex ->
                                         vm.playQueue(songs, startIndex)
                                     },
@@ -167,10 +151,10 @@ class MainActivity : ComponentActivity() {
                                     },
                                     totalSongs = state.artistPageAlbums.sumOf { it.songCount },
                                     isLoading = state.artistPageLoading,
-                                    onBack = { openArtist = null },
+                                    onBack = { openArtistId = null },
                                     onAlbumClick = { album: Album ->
                                         vm.loadAlbum(album.id)
-                                        openAlbum = album
+                                        openAlbumId = album.id
                                     },
                                 )
                             } ?: run {
@@ -196,7 +180,9 @@ class MainActivity : ComponentActivity() {
                                                 selectedTab = 2
                                                 vm.clearTestMessage()
                                             },
-                                            text = { Text("Settings") },                                        )
+                                            text = { Text("Settings") },
+                                            icon = { Icon(Icons.Filled.Settings, contentDescription = "Settings") },
+                                        )
                                     }
                                     when (selectedTab) {
                                         0 -> ArtistList(
@@ -212,7 +198,7 @@ class MainActivity : ComponentActivity() {
                                             onToggleView = { artistGridMode = !artistGridMode },
                                             onArtistClick = { artist: Artist ->
                                                 vm.loadArtistPage(artist.id)
-                                                openArtist = artist
+                                                openArtistId = artist.id
                                             },
                                         )
                                         1 -> LibraryScreen(
@@ -220,7 +206,7 @@ class MainActivity : ComponentActivity() {
                                             coverUrl = { state.servers.active?.let { p -> servers.coverUrl(p, it) } },
                                             onAlbumClick = { album: Album ->
                                                 vm.loadAlbum(album.id)
-                                                openAlbum = album
+                                                openAlbumId = album.id
                                             },
                                         )
                                         2 -> SettingsScreen(
