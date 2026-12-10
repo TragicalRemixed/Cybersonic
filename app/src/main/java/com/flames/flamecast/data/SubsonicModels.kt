@@ -124,5 +124,6 @@ data class Song(
     val year: Int? = null,
     val coverArt: String? = null,
     val duration: Int = 0,
+    val playCount: Long? = null,
     val contentType: String? = null,
 )
