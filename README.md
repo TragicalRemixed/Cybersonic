@@ -4,8 +4,6 @@
 
 Cybersonic connects to any [Navidrome](https://www.navidrome.org) or Subsonic-compatible music server and lets you browse and stream your library from your phone. No accounts, no cloud, no telemetry — your server, your music, your screen.
 
-> **Status:** Alpha (v0.1.0). Core browsing and playback work; advanced features (offline caching, queue editing, gapless playback) are on the roadmap.
-
 ---
 
 ## Features
