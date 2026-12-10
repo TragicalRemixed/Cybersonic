@@ -23,6 +23,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -83,9 +84,14 @@ class MainActivity : ComponentActivity() {
                 val vm: AppViewModel = viewModel()
                 val state by vm.ui.collectAsState()
                 val servers = ServerRepository(applicationContext)
-                var openAlbum by remember { mutableStateOf<Album?>(null) }
-                var openArtist by remember { mutableStateOf<Artist?>(null) }
-                var showSheet by remember { mutableStateOf(false) }
+                var openAlbumId by rememberSaveable { mutableStateOf<String?>(null) }
+                var openArtistId by rememberSaveable { mutableStateOf<String?>(null) }
+                var showSheet by rememberSaveable { mutableStateOf(false) }
+
+                // Resurrect navigation targets after rotation: IDs survive, objects rebuild
+                val openAlbum = openAlbumId?.let { id -> state.albums.firstOrNull { it.id == id } }
+                val openArtist = openArtistId?.let { id -> state.artists.firstOrNull { it.id == id } }
+                
                 // Tabs: 0 = Artists, 1 = Albums, 2 = Settings
                 var selectedTab by remember { mutableIntStateOf(0) }
                 var artistGridMode by remember { mutableStateOf(true) }
@@ -93,9 +99,30 @@ class MainActivity : ComponentActivity() {
                 // Back stack, manually: close topmost thing first.
                 // Peel order: Now Playing sheet > Album page > Artist page > exit app.
                 // (Last enabled BackHandler wins.)
-                BackHandler(enabled = showSheet) { showSheet = false }
-                BackHandler(enabled = openArtist != null) { openArtist = null }
-                BackHandler(enabled = openAlbum != null) { openAlbum = null }
+                BackHandler(enabled = openArtist != null) { openArtistId = null }
+                BackHandler(enabled = openAlbum != null) { openAlbumId = null }
+
+                // Artist tapped (Artists tab):   
+                onArtistClick = { artist: Artist ->
+                    vm.loadArtistPage(artist.id)
+                    openArtistId = artist.id
+                },
+
+                // Album tapped (wall):
+                onAlbumClick = { album: Album ->
+                    vm.loadAlbum(album.id)
+                    openAlbumId = album.id
+                },
+
+                // Album tapped (from artist page):
+                onAlbumClick = { album: Album ->
+                    vm.loadAlbum(album.id)
+                    openAlbumId = album.id
+                },
+
+                // Back callbacks inside the screens:
+                onBack = { openAlbumId = null },   // AlbumDetailScreen
+                onBack = { openArtistId = null },  // ArtistPage
 
                 // NOTE: library auto-loads via AppViewModel once the saved profile
                 // arrives from DataStore (see AppViewModel v0.4.0+).
