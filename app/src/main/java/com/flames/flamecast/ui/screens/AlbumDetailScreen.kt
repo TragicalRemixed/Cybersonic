@@ -1,10 +1,11 @@
-// AlbumDetailScreen.kt — v0.5.0
+// AlbumDetailScreen.kt — v0.5.1
 // v0.2.0: LANDSCAPE — two-pane: hero+info left, tracklist right (portrait unchanged)
 // v0.3.0: DISC SPLITS — multi-disc albums get crimson "Disc N" headers; portrait + landscape both
 // v0.4.0: CYBER FRAME — yellow corner brackets + border, crimson tactical header on the tracklist panel
 // v0.4.1: fix — landscape manifest pane gets proper weight (was overlapping); header = name - minutes - plays
 // v0.5.0: PER-DISC BLOCKS — every disc gets its own cyber block; tap plays that disc only;
 //         double-tap collapses the block. Album-level header kept above the blocks.
+// v0.5.1: disc plays computed from per-song playCount (real data), album plays as fallback — full clean paste
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
@@ -92,9 +93,9 @@ private fun Modifier.cyberFrame(
 // ---------- Per-disc block ----------
 
 /**
- * One cyber block per disc: framed panel, mono header "Disc N · min · plays".
+ * One cyber block per disc: framed panel, mono header "Disc N · trk · min · plays".
  * Tap header → play only this disc. Double-tap → collapse/expand the block.
- * Collapsed blocks render header only.
+ * Collapsed blocks render header only. Track rows inside enqueue this disc.
  */
 @Composable
 private fun DiscBlock(
@@ -103,7 +104,7 @@ private fun DiscBlock(
     discSongs: List<Song>,
     collapsed: Boolean,
     playingSongId: String?,
-    onPlayDisc: () -> Unit,
+    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
     onToggleCollapse: () -> Unit,
 ) {
     val bracket = MaterialTheme.colorScheme.primary        // acid yellow
@@ -111,6 +112,7 @@ private fun DiscBlock(
     val header = MaterialTheme.colorScheme.tertiary        // crimson
 
     val minutes = discSongs.sumOf { it.duration } / 60
+    // Real per-disc plays: sum of the songs' play counts; album total as fallback
     val plays = discSongs.sumOf { it.playCount ?: 0L }.takeIf { it > 0L } ?: album.playCount
 
     Column(
@@ -122,13 +124,13 @@ private fun DiscBlock(
             .cyberFrame(bracket, outline)
             .padding(6.dp),
     ) {
-        // Header row: Disc N · minutes · plays — tap = play disc, double-tap = collapse
+        // Header row: Disc N · trk · min · plays — tap = play disc, double-tap = collapse
         Row(
             Modifier
                 .fillMaxWidth()
                 .pointerInput(discNo) {
                     detectTapGestures(
-                        onTap = { onPlayDisc() },
+                        onTap = { if (discSongs.isNotEmpty()) onPlayTrack(discSongs, 0) },
                         onDoubleTap = { onToggleCollapse() },
                     )
                 }
@@ -170,7 +172,7 @@ private fun DiscBlock(
                     song = song,
                     songs = discSongs,
                     playingSongId = playingSongId,
-                    onPlayTrack = { list, idx -> onPlayTrack(list, idx) },
+                    onPlayTrack = onPlayTrack,
                     startIndex = discSongs.indexOfFirst { it.id == song.id },
                 )
             }
@@ -180,9 +182,8 @@ private fun DiscBlock(
 }
 
 /**
- * The disc-block stack: emits one DiscBlock per disc. Uses the full song list
- * for single-disc grouping (one block, header "Disc 1" suppressed on single-disc
- * albums — falls back to album-name header via [AlbumHeaderBlock]).
+ * The disc-block stack: emits one DiscBlock per disc. Single-disc albums fall back
+ * to a single album-level block (header = album name).
  */
 @Composable
 private fun DiscBlocks(
@@ -211,7 +212,7 @@ private fun DiscBlocks(
                 discSongs = discSongs,
                 collapsed = isCollapsed,
                 playingSongId = playingSongId,
-                onPlayDisc = { onPlayTrack(discSongs, 0) },
+                onPlayTrack = onPlayTrack,
                 onToggleCollapse = {
                     collapsed[discNo] = !isCollapsed
                 },
@@ -240,6 +241,7 @@ private fun AlbumHeaderBlock(
     val header = MaterialTheme.colorScheme.tertiary
 
     val minutes = songs.sumOf { it.duration } / 60
+    // Real plays: sum of song play counts; album total as fallback
     val plays = songs.sumOf { it.playCount ?: 0L }.takeIf { it > 0L } ?: album.playCount
 
     Column(
@@ -579,6 +581,4 @@ fun formatSeconds(total: Int): String {
     val m = total / 60
     val s = total % 60
     return "%d:%02d".format(m, s)
-}
-
 }
