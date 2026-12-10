@@ -221,7 +221,7 @@ private fun DiscBlocks(
         } else {
             // Single disc: album-level block with the album-name header
             AlbumHeaderBlock(album, discSongs, playingSongId, onPlayTrack, isCollapsed) {
-                collapsed[discNo] = !isCollapsed
+                collapsed[discNo] = !(collapsed[discNo] ?: false)
             }
         }
     }
