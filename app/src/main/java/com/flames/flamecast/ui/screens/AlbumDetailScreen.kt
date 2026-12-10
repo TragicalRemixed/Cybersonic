@@ -1,12 +1,12 @@
-// AlbumDetailScreen.kt — v0.4.0
+// AlbumDetailScreen.kt — v0.4.1
 // v0.2.0: LANDSCAPE — two-pane: hero+info left, tracklist right (portrait unchanged)
 // v0.3.0: DISC SPLITS — multi-disc albums get crimson "Disc N" headers; portrait + landscape both
 // v0.4.0: CYBER FRAME — yellow corner brackets + border, crimson tactical header on the tracklist panel
+// v0.4.1: fix — landscape manifest pane gets proper weight (was overlapping); header = name - minutes - plays
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -31,6 +30,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -85,32 +85,33 @@ private fun Modifier.cyberFrame(
 }
 
 /**
- * Tactical tracklist panel: bordered surface, corner brackets, mono micro-header
- * with song count and total duration on the right.
+ * Tracklist panel: bordered surface, corner brackets, header with
+ * album name - total minutes - play count.
  */
 @Composable
 private fun TrackManifest(
     album: Album,
     songs: List<Song>,
-    content: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val bracket = MaterialTheme.colorScheme.primary        // acid yellow
     val outline = MaterialTheme.colorScheme.outline        // thin grey border
     val header = MaterialTheme.colorScheme.tertiary        // crimson
 
-    val totalSeconds = songs.sumOf { it.duration }
-    val manifestText = "TRACK MANIFEST // ${album.name.uppercase()}"
+    val totalMinutes = songs.sumOf { it.duration } / 60
+    val plays = album.playCount
 
     Column(
-        Modifier
-            .fillMaxWidth()
+        modifier
+            .fillMaxHeight()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             .cyberFrame(bracket, outline)
             .padding(6.dp),
     ) {
-        // Tactical header row: manifest title + stats
+        // Header row: name - minutes - plays
         Row(
             Modifier
                 .fillMaxWidth()
@@ -118,18 +119,22 @@ private fun TrackManifest(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                manifestText,
+                album.name,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp,
+                letterSpacing = 0.5.sp,
                 color = header,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(Modifier.width(12.dp))
             Text(
-                "${songs.size} TRK · ${totalSeconds / 60} MIN",
+                buildString {
+                    append("${songs.size} trk · $totalMinutes min")
+                    if (plays != null) append(" · ${plays} play" + (if (plays == 1L) "" else "s"))
+                },
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -148,7 +153,7 @@ private fun TrackManifest(
     }
 }
 
-// ---------- LANDSCAPE: hero+info left, tracks right ----------
+// ---------- LANDSCAPE: hero+info left, framed tracks right ----------
 
 @Composable
 private fun LandscapeAlbumDetail(
@@ -215,8 +220,12 @@ private fun LandscapeAlbumDetail(
             }
         }
 
-        // RIGHT pane: cyber-framed track manifest, scrollable, disc-split
-        TrackManifest(album, songs) {
+        // RIGHT pane: cyber-framed track manifest — weighted, no more overlap
+        TrackManifest(
+            album = album,
+            songs = songs,
+            modifier = Modifier.weight(0.62f),
+        ) {
             TracksList(
                 songs = songs,
                 isLoading = isLoading,
@@ -311,15 +320,17 @@ private fun PortraitAlbumDetail(
             }
         }
 
-        // Cyber-framed track manifest (disc-split tracks inside)
+        // Cyber-framed track manifest (disc-split tracks inside, height-capped)
         item(key = "manifest") {
-            TrackManifest(album, songs) {
-                // Height must be bounded for the inner LazyColumn: cap it so the
-                // outer LazyColumn keeps scrolling naturally.
+            TrackManifest(
+                album = album,
+                songs = songs,
+                modifier = Modifier,
+            ) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 640.dp)
+                        .heightIn(min = 200.dp, max = 640.dp)
                 ) {
                     TracksList(
                         songs = songs,
