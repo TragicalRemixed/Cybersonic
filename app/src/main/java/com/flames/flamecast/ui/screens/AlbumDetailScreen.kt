@@ -6,6 +6,7 @@
 // v0.5.0: PER-DISC BLOCKS — every disc gets its own cyber block; tap plays that disc only;
 //         double-tap collapses the block. Album-level header kept above the blocks.
 // v0.5.1: disc plays computed from per-song playCount (real data), album plays as fallback — full clean paste
+// v0.5.2: fix — single tap toggles collapse, double tap plays the disc (expansion was unreliable)
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
@@ -130,8 +131,8 @@ private fun DiscBlock(
                 .fillMaxWidth()
                 .pointerInput(discNo) {
                     detectTapGestures(
-                        onTap = { if (discSongs.isNotEmpty()) onPlayTrack(discSongs, 0) },
-                        onDoubleTap = { onToggleCollapse() },
+                        onTap = { onToggleCollapse() },
+                        onDoubleTap = { if (discSongs.isNotEmpty()) onPlayTrack(discSongs, 0) },
                     )
                 }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -258,8 +259,8 @@ private fun AlbumHeaderBlock(
                 .fillMaxWidth()
                 .pointerInput(album.id) {
                     detectTapGestures(
-                        onTap = { if (songs.isNotEmpty()) onPlayTrack(songs, 0) },
-                        onDoubleTap = { onToggleCollapse() },
+                        onTap = { onToggleCollapse() },
+                        onDoubleTap = { if (songs.isNotEmpty()) onPlayTrack(songs, 0) },
                     )
                 }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
