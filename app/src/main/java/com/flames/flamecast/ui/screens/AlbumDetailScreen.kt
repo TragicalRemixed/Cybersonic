@@ -1,11 +1,12 @@
-// AlbumDetailScreen.kt — v0.1.3
-// v0.0.0 birth
+// AlbumDetailScreen.kt — v0.2.0
 // v0.1.0: redesign — hero cover art, big title/artist, genre/year meta, yellow Play pill, playing-track highlight
 // v0.1.1: real genres in meta (was hardcoded "Heavy Metal")
 // v0.1.2: release date YYYY-MM-DD with year fallback
 // v0.1.3: releaseDate parsed as {year,month,day} object (server contract fix) — full-file clean paste
+// v0.2.0: LANDSCAPE — two-pane: hero+info left, tracklist right (portrait unchanged)
 package com.flames.flamecast.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +32,106 @@ import com.flames.flamecast.data.Song
 
 @Composable
 fun AlbumDetailScreen(
+    album: Album,
+    songs: List<Song>,
+    isLoading: Boolean,
+    coverUrl: String?,
+    playingSongId: String?,
+    onBack: () -> Unit,
+    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
+) {
+    val isLandscape =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    if (isLandscape) {
+        LandscapeAlbumDetail(album, songs, isLoading, coverUrl, playingSongId, onBack, onPlayTrack)
+    } else {
+        PortraitAlbumDetail(album, songs, isLoading, coverUrl, playingSongId, onBack, onPlayTrack)
+    }
+}
+
+// ---------- LANDSCAPE: hero+info left, tracks right ----------
+
+@Composable
+private fun LandscapeAlbumDetail(
+    album: Album,
+    songs: List<Song>,
+    isLoading: Boolean,
+    coverUrl: String?,
+    playingSongId: String?,
+    onBack: () -> Unit,
+    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
+) {
+    Row(Modifier.fillMaxSize()) {
+        // LEFT pane: cover, title, artist, meta, play pill
+        Column(
+            Modifier
+                .weight(0.38f)
+                .fillMaxHeight()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(16.dp)),
+            ) {
+                if (coverUrl != null) {
+                    AsyncImage(
+                        model = coverUrl,
+                        contentDescription = album.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Text(
+                album.name,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+            Text(
+                album.artist ?: "",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+            AlbumMetaText(album)
+            Button(
+                onClick = { if (songs.isNotEmpty()) onPlayTrack(songs, 0) },
+                enabled = songs.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Icon(Icons.Filled.PlayArrow, null, Modifier.size(24.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Play", style = MaterialTheme.typography.titleSmall)
+            }
+        }
+
+        // RIGHT pane: tracklist, scrollable
+        TracksList(
+            songs = songs,
+            isLoading = isLoading,
+            playingSongId = playingSongId,
+            onPlayTrack = onPlayTrack,
+            modifier = Modifier.weight(0.62f),
+        )
+    }
+}
+
+// ---------- PORTRAIT: unchanged stacked layout ----------
+
+@Composable
+private fun PortraitAlbumDetail(
     album: Album,
     songs: List<Song>,
     isLoading: Boolean,
@@ -84,39 +186,7 @@ fun AlbumDetailScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, // neon teal
                 )
-
-                // Meta: real genres, then release date (YYYY-MM-DD) or year fallback
-                val genreNames = album.genres
-                    .mapNotNull { it.name }
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · ")
-
-                // releaseDate arrives as {year, month, day} object; created as ISO datetime
-                val rd = album.releaseDate
-                val dateLabel = if (rd?.year != null) {
-                    listOfNotNull(
-                        rd.year.toString(),
-                        rd.month?.let { "%02d".format(it) },
-                        rd.day?.let { "%02d".format(it) },
-                    ).joinToString("-")
-                } else {
-                    album.created?.take(10)?.takeIf { it.length == 10 }
-                        ?: album.year?.toString()
-                }
-
-                val meta = listOfNotNull(
-                    genreNames.takeIf { it.isNotEmpty() },
-                    dateLabel,
-                ).joinToString(" • ")
-
-                if (meta.isNotEmpty()) {
-                    Text(
-                        meta,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
+                AlbumMetaText(album)
             }
         }
 
@@ -145,45 +215,113 @@ fun AlbumDetailScreen(
         when {
             isLoading -> item { Text("Loading tracks...", Modifier.padding(16.dp)) }
             else -> items(songs, key = { it.id }) { song ->
-                val isPlaying = song.id == playingSongId
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onPlayTrack(songs, songs.indexOf(song)) }
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (isPlaying) {
-                        Icon(
-                            Icons.Filled.GraphicEq, "Playing",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.width(32.dp),
-                        )
-                    } else {
-                        Text(
-                            "${song.track ?: "·"}",
-                            fontSize = 15.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.width(32.dp),
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            song.title,
-                            fontSize = 16.sp,
-                            color = if (isPlaying) MaterialTheme.colorScheme.onSurfaceVariant
-                                    else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Text(
-                        formatSeconds(song.duration),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                TrackRow(song, songs, playingSongId, onPlayTrack)
             }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+// ---------- Shared pieces ----------
+
+/** Meta line: real genres, then release date (YYYY-MM-DD) or year fallback. */
+@Composable
+private fun AlbumMetaText(album: Album) {
+    val genreNames = album.genres
+        .mapNotNull { it.name }
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+
+    val rd = album.releaseDate
+    val dateLabel = if (rd?.year != null) {
+        listOfNotNull(
+            rd.year.toString(),
+            rd.month?.let { "%02d".format(it) },
+            rd.day?.let { "%02d".format(it) },
+        ).joinToString("-")
+    } else {
+        album.created?.take(10)?.takeIf { it.length == 10 }
+            ?: album.year?.toString()
+    }
+
+    val meta = listOfNotNull(
+        genreNames.takeIf { it.isNotEmpty() },
+        dateLabel,
+    ).joinToString(" • ")
+
+    if (meta.isNotEmpty()) {
+        Text(
+            meta,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.outline,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/** Scrollable tracklist — the right pane in landscape, inline in portrait. */
+@Composable
+private fun TracksList(
+    songs: List<Song>,
+    isLoading: Boolean,
+    playingSongId: String?,
+    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier.fillMaxSize()) {
+        when {
+            isLoading -> item { Text("Loading tracks...", Modifier.padding(16.dp)) }
+            else -> items(songs, key = { it.id }) { song ->
+                TrackRow(song, songs, playingSongId, onPlayTrack)
+            }
+        }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun TrackRow(
+    song: Song,
+    songs: List<Song>,
+    playingSongId: String?,
+    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
+) {
+    val isPlaying = song.id == playingSongId
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onPlayTrack(songs, songs.indexOf(song)) }
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isPlaying) {
+            Icon(
+                Icons.Filled.GraphicEq, "Playing",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(32.dp),
+            )
+        } else {
+            Text(
+                "${song.track ?: "·"}",
+                fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.width(32.dp),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                song.title,
+                fontSize = 16.sp,
+                color = if (isPlaying) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Text(
+            formatSeconds(song.duration),
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
