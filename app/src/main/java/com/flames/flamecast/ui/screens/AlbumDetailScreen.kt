@@ -1,9 +1,6 @@
-// AlbumDetailScreen.kt — v0.2.0
-// v0.1.0: redesign — hero cover art, big title/artist, genre/year meta, yellow Play pill, playing-track highlight
-// v0.1.1: real genres in meta (was hardcoded "Heavy Metal")
-// v0.1.2: release date YYYY-MM-DD with year fallback
-// v0.1.3: releaseDate parsed as {year,month,day} object (server contract fix) — full-file clean paste
+// AlbumDetailScreen.kt — v0.3.0
 // v0.2.0: LANDSCAPE — two-pane: hero+info left, tracklist right (portrait unchanged)
+// v0.3.0: DISC SPLITS — multi-disc albums get crimson "Disc N" headers; portrait + landscape both
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
@@ -117,7 +114,7 @@ private fun LandscapeAlbumDetail(
             }
         }
 
-        // RIGHT pane: tracklist, scrollable
+        // RIGHT pane: tracklist, scrollable, disc-split
         TracksList(
             songs = songs,
             isLoading = isLoading,
@@ -142,7 +139,7 @@ private fun PortraitAlbumDetail(
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
         // Header: floating back button (scrolls away with content)
-        item {
+        item(key = "back") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -154,7 +151,7 @@ private fun PortraitAlbumDetail(
         }
 
         // Hero cover
-        item {
+        item(key = "hero") {
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -174,7 +171,7 @@ private fun PortraitAlbumDetail(
         }
 
         // Title / artist / meta
-        item {
+        item(key = "meta") {
             Column(
                 Modifier.fillMaxWidth().padding(top = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -191,7 +188,7 @@ private fun PortraitAlbumDetail(
         }
 
         // Play pill
-        item {
+        item(key = "play") {
             Button(
                 onClick = { if (songs.isNotEmpty()) onPlayTrack(songs, 0) },
                 enabled = songs.isNotEmpty(),
@@ -211,14 +208,10 @@ private fun PortraitAlbumDetail(
             }
         }
 
-        // Tracklist
-        when {
-            isLoading -> item { Text("Loading tracks...", Modifier.padding(16.dp)) }
-            else -> items(songs, key = { it.id }) { song ->
-                TrackRow(song, songs, playingSongId, onPlayTrack)
-            }
-        }
-        item { Spacer(Modifier.height(24.dp)) }
+        // Tracklist, disc-split
+        DiscSplitTracks(songs, isLoading, playingSongId, onPlayTrack)
+
+        item(key = "footer") { Spacer(Modifier.height(24.dp)) }
     }
 }
 
@@ -260,7 +253,61 @@ private fun AlbumMetaText(album: Album) {
     }
 }
 
-/** Scrollable tracklist — the right pane in landscape, inline in portrait. */
+/** Group songs by disc (null discNumber → 1). Single-disc albums get no headers. */
+private fun groupByDisc(songs: List<Song>): Map<Int, List<Song>> {
+    val map = linkedMapOf<Int, MutableList<Song>>()
+    songs.forEach { song ->
+        val disc = song.discNumber ?: 1
+        map.getOrPut(disc) { mutableListOf() }.add(song)
+    }
+    return map
+}
+
+/**
+ * Disc-split tracklist for LazyColumn scope: emits disc headers (crimson, only
+ * when there is more than one disc) followed by that disc's tracks.
+ * Track indexing spans the WHOLE album, so "play from here" keeps the full queue.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.DiscSplitTracks(
+    songs: List<Song>,
+    isLoading: Boolean,
+    playingSongId: String?,
+    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
+) {
+    if (isLoading && songs.isEmpty()) {
+        item(key = "loading") { Text("Loading tracks...", Modifier.padding(16.dp)) }
+        return
+    }
+
+    val discs = groupByDisc(songs)
+    val multiDisc = discs.size > 1
+
+    discs.forEach { (discNo, discSongs) ->
+        if (multiDisc) {
+            item(key = "disc_header_$discNo") {
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(
+                        "Disc $discNo",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.tertiary,   // crimson
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.tertiaryContainer, // deep wine
+                        thickness = 1.dp,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            }
+        }
+        items(discSongs, key = { it.id }) { song ->
+            val startIndex = songs.indexOfFirst { it.id == song.id }
+            TrackRow(song, songs, playingSongId, onPlayTrack, startIndex)
+        }
+    }
+}
+
+/** Scrollable tracklist — the right pane in landscape, disc-split. */
 @Composable
 private fun TracksList(
     songs: List<Song>,
@@ -270,13 +317,8 @@ private fun TracksList(
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier.fillMaxSize()) {
-        when {
-            isLoading -> item { Text("Loading tracks...", Modifier.padding(16.dp)) }
-            else -> items(songs, key = { it.id }) { song ->
-                TrackRow(song, songs, playingSongId, onPlayTrack)
-            }
-        }
-        item { Spacer(Modifier.height(24.dp)) }
+        DiscSplitTracks(songs, isLoading, playingSongId, onPlayTrack)
+        item(key = "footer") { Spacer(Modifier.height(24.dp)) }
     }
 }
 
@@ -286,12 +328,13 @@ private fun TrackRow(
     songs: List<Song>,
     playingSongId: String?,
     onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
+    startIndex: Int,
 ) {
     val isPlaying = song.id == playingSongId
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable { onPlayTrack(songs, songs.indexOf(song)) }
+            .clickable { onPlayTrack(songs, startIndex) }
             .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
