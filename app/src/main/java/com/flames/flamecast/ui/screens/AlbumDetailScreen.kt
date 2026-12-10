@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,43 +59,30 @@ fun AlbumDetailScreen(
 
 // ---------- Cyber-frame decoration ----------
 
-/** Length of one arm of a corner bracket, in dp. */
-private const val BRACKET_ARM_DP = 16
-
 /** Draws L-shaped corner brackets: top-start and bottom-end, plus a thin outline. */
 private fun Modifier.cyberFrame(
     bracket: Color,
     outline: Color,
     strokeWidth: Float = 3f,
-): Modifier = this.then(
-    Modifier.drawWithContentCompat(bracket, outline, strokeWidth)
-)
+): Modifier = this.drawBehind {
+    val arm = 16.dp.toPx()
+    val sw = strokeWidth.dp.toPx()
+    val w = size.width
+    val h = size.height
 
-private fun Modifier.drawWithContentCompat(
-    bracket: Color,
-    outline: Color,
-    strokeWidth: Float,
-): Modifier = this.then(
-    androidx.compose.ui.draw.drawBehind {
-        val arm = BRACKET_ARM_DP.dp.toPx()
-        val w = size.width
-        val h = size.height
-        val sw = strokeWidth.dp.toPx()
+    // Thin border around the whole panel
+    drawRect(
+        color = outline,
+        style = Stroke(width = 1.dp.toPx()),
+    )
 
-        // Thin border around the whole panel
-        drawRect(
-            color = outline,
-            style = Stroke(width = 1.dp.toPx()),
-        )
-
-        // Top-left bracket
-        drawLine(bracket, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = sw)
-        drawLine(bracket, Offset(0f, 0f), Offset(0f, arm), strokeWidth = sw)
-        // Bottom-right bracket
-        drawLine(bracket, Offset(w, h), Offset(w - arm, h), strokeWidth = sw)
-        drawLine(bracket, Offset(w, h), Offset(w, h - arm), strokeWidth = sw)
-    }
-)
+    // Top-left bracket
+    drawLine(bracket, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = sw)
+    drawLine(bracket, Offset(0f, 0f), Offset(0f, arm), strokeWidth = sw)
+    // Bottom-right bracket
+    drawLine(bracket, Offset(w, h), Offset(w - arm, h), strokeWidth = sw)
+    drawLine(bracket, Offset(w, h), Offset(w, h - arm), strokeWidth = sw)
+}
 
 /**
  * Tactical tracklist panel: bordered surface, corner brackets, mono micro-header
