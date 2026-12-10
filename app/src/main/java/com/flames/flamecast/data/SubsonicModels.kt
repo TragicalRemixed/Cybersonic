@@ -120,6 +120,7 @@ data class Song(
     val album: String? = null,
     val artist: String? = null,
     val track: Int? = null,
+    val discNumber: Int? = null,
     val year: Int? = null,
     val coverArt: String? = null,
     val duration: Int = 0,
