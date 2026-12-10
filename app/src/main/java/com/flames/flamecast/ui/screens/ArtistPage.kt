@@ -1,28 +1,21 @@
-// ArtistPage.kt — v0.2.0
+// ArtistPage.kt — v0.3.0
 // v0.1.1: fix LazyRow imports
 // v0.2.0: tweak — hero image now full-width rectangle filling top third of screen
 //          + fixed ReleaseType ordering: album, ep, single, live, soundtrack, remix, demo, then rest alphabetical
+// v0.3.0: LANDSCAPE — two-pane: hero+name+info left, album rows right (portrait unchanged)
 package com.flames.flamecast.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,10 +24,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +50,174 @@ fun ArtistPage(
     info: ArtistInfo2?,
     imageUrl: String?,
     coverUrl: (coverArt: String?) -> String?,
+    totalSongs: Int,
+    isLoading: Boolean,
+    onBack: () -> Unit,
+    onAlbumClick: (Album) -> Unit,
+) {
+    val isLandscape =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    if (isLandscape) {
+        LandscapeArtistPage(artist, albums, info, imageUrl, coverUrl, totalSongs, isLoading, onBack, onAlbumClick)
+    } else {
+        PortraitArtistPage(artist, albums, info, imageUrl, coverUrl, totalSongs, isLoading, onBack, onAlbumClick)
+    }
+}
+
+// ---------- LANDSCAPE: hero+info left, album wall right ----------
+
+@Composable
+private fun LandscapeArtistPage(
+    artist: Artist,
+    albums: List<Album>,
+    info: ArtistInfo2?,
+    imageUrl: String?,
+    coverUrl: (String?) -> String?,
+    totalSongs: Int,
+    isLoading: Boolean,
+    onBack: () -> Unit,
+    onAlbumClick: (Album) -> Unit,
+) {
+    Row(Modifier.fillMaxSize()) {
+        // LEFT pane: hero, name, stats, genres, bio
+        LazyColumn(
+            Modifier
+                .weight(0.38f)
+                .fillMaxHeight()
+                .padding(start = 8.dp),
+        ) {
+            item(key = "back") {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack, "Back",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            item(key = "hero") {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.05f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    if (imageUrl != null) {
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = artist.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                artist.name.take(1).uppercase(),
+                                fontSize = 96.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "title") {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        artist.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${artist.albumCount} album" + (if (artist.albumCount == 1) "" else "s") +
+                            " · $totalSongs song" + (if (totalSongs == 1) "" else "s"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            item(key = "genres") {
+                val genres = artist.genres.mapNotNull { it.name }.filter { it.isNotBlank() }
+                if (genres.isNotEmpty()) {
+                    Text(
+                        "Genres: " + genres.joinToString(", "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            item(key = "bio") {
+                val bio = info?.biography
+                if (bio != null) {
+                    Text(
+                        stripBioFooter(bio),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    )
+                } else if (!isLoading) {
+                    Text(
+                        "No biography available.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            item(key = "footer") { Spacer(Modifier.height(24.dp)) }
+        }
+
+        // RIGHT pane: album groups, scrollable
+        AlbumGroups(albums, coverUrl, isLoading, onAlbumClick, Modifier.weight(0.62f))
+    }
+}
+
+/** Grouped album rows — right pane in landscape, inline in portrait. */
+@Composable
+private fun AlbumGroups(
+    albums: List<Album>,
+    coverUrl: (String?) -> String?,
+    isLoading: Boolean,
+    onAlbumClick: (Album) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier.fillMaxSize()) {
+        if (isLoading && albums.isEmpty()) {
+            item(key = "loading") { Text("Loading albums...", Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
+        } else {
+            val groups = groupByReleaseType(albums)
+            groups.forEach { (type, typeAlbums) ->
+                item(key = "header_$type") {
+                    Text(
+                        type,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    )
+                }
+                item(key = "row_$type") {
+                    LazyRowOfAlbums(typeAlbums, coverUrl, onAlbumClick)
+                }
+            }
+        }
+        item(key = "space_end") { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+// ---------- PORTRAIT: unchanged stacked layout ----------
+
+@Composable
+private fun PortraitArtistPage(
+    artist: Artist,
+    albums: List<Album>,
+    info: ArtistInfo2?,
+    imageUrl: String?,
+    coverUrl: (String?) -> String?,
     totalSongs: Int,
     isLoading: Boolean,
     onBack: () -> Unit,
@@ -126,6 +289,12 @@ fun ArtistPage(
 
         // Albums grouped by ReleaseType, in YOUR order
         item(key = "space_before_albums") { Spacer(Modifier.height(24.dp)) }
+
+        item(key = "album_groups") {
+            // Nested lazy column isn't allowed; grouped content rendered inline below
+        }
+
+        // Groups rendered as inline sections in the outer LazyColumn
         if (isLoading && albums.isEmpty()) {
             item(key = "loading") { Text("Loading albums...", Modifier.padding(horizontal = 24.dp)) }
         } else {
@@ -231,7 +400,7 @@ private fun LazyRowOfAlbums(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(horizontal = 24.dp),
     ) {
-        items(albums, key = { it.id }) { album ->
+        listItems(albums, key = { it.id }) { album ->
             Column(
                 Modifier
                     .width(140.dp)
