@@ -215,7 +215,7 @@ private fun DiscBlocks(
                 playingSongId = playingSongId,
                 onPlayTrack = onPlayTrack,
                 onToggleCollapse = {
-                    collapsed[discNo] = !isCollapsed
+                    collapsed[discNo] = !(collapsed[discNo] ?: false)
                 },
             )
         } else {
