@@ -1,16 +1,18 @@
-// AlbumDetailScreen.kt — v0.4.1
+// AlbumDetailScreen.kt — v0.5.0
 // v0.2.0: LANDSCAPE — two-pane: hero+info left, tracklist right (portrait unchanged)
 // v0.3.0: DISC SPLITS — multi-disc albums get crimson "Disc N" headers; portrait + landscape both
 // v0.4.0: CYBER FRAME — yellow corner brackets + border, crimson tactical header on the tracklist panel
 // v0.4.1: fix — landscape manifest pane gets proper weight (was overlapping); header = name - minutes - plays
+// v0.5.0: PER-DISC BLOCKS — every disc gets its own cyber block; tap plays that disc only;
+//         double-tap collapses the block. Album-level header kept above the blocks.
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -18,6 +20,8 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +29,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
@@ -84,44 +89,184 @@ private fun Modifier.cyberFrame(
     drawLine(bracket, Offset(w, h), Offset(w, h - arm), strokeWidth = sw)
 }
 
+// ---------- Per-disc block ----------
+
 /**
- * Tracklist panel: bordered surface, corner brackets, header with
- * album name - total minutes - play count.
+ * One cyber block per disc: framed panel, mono header "Disc N · min · plays".
+ * Tap header → play only this disc. Double-tap → collapse/expand the block.
+ * Collapsed blocks render header only.
  */
 @Composable
-private fun TrackManifest(
+private fun DiscBlock(
     album: Album,
-    songs: List<Song>,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
+    discNo: Int,
+    discSongs: List<Song>,
+    collapsed: Boolean,
+    playingSongId: String?,
+    onPlayDisc: () -> Unit,
+    onToggleCollapse: () -> Unit,
 ) {
     val bracket = MaterialTheme.colorScheme.primary        // acid yellow
     val outline = MaterialTheme.colorScheme.outline        // thin grey border
     val header = MaterialTheme.colorScheme.tertiary        // crimson
 
-    val totalMinutes = songs.sumOf { it.duration } / 60
-    val plays = album.playCount
+    val minutes = discSongs.sumOf { it.duration } / 60
+    val plays = discSongs.sumOf { it.playCount ?: 0L }.takeIf { it > 0L } ?: album.playCount
 
     Column(
-        modifier
-            .fillMaxHeight()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             .cyberFrame(bracket, outline)
             .padding(6.dp),
     ) {
-        // Header row: name - minutes - plays
+        // Header row: Disc N · minutes · plays — tap = play disc, double-tap = collapse
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .pointerInput(discNo) {
+                    detectTapGestures(
+                        onTap = { onPlayDisc() },
+                        onDoubleTap = { onToggleCollapse() },
+                    )
+                }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Disc $discNo",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                color = header,
+                maxLines = 1,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                buildString {
+                    append("${discSongs.size} trk · $minutes min")
+                    if (plays != null) append(" · ${plays} play" + (if (plays == 1L) "" else "s"))
+                },
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+
+        if (!collapsed) {
+            HorizontalDivider(
+                color = outline,
+                thickness = 0.5.dp,
+                modifier = Modifier.padding(horizontal = 10.dp),
+            )
+
+            discSongs.forEach { song ->
+                TrackRow(
+                    song = song,
+                    songs = discSongs,
+                    playingSongId = playingSongId,
+                    onPlayTrack = { list, idx -> onPlayTrack(list, idx) },
+                    startIndex = discSongs.indexOfFirst { it.id == song.id },
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+/**
+ * The disc-block stack: emits one DiscBlock per disc. Uses the full song list
+ * for single-disc grouping (one block, header "Disc 1" suppressed on single-disc
+ * albums — falls back to album-name header via [AlbumHeaderBlock]).
+ */
+@Composable
+private fun DiscBlocks(
+    album: Album,
+    songs: List<Song>,
+    isLoading: Boolean,
+    playingSongId: String?,
+    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
+) {
+    val collapsed = remember { mutableStateMapOf<Int, Boolean>() }
+
+    if (isLoading && songs.isEmpty()) {
+        Text("Loading tracks...", Modifier.padding(16.dp))
+        return
+    }
+
+    val discs = groupByDisc(songs)
+    val multiDisc = discs.size > 1
+
+    discs.forEach { (discNo, discSongs) ->
+        val isCollapsed = collapsed[discNo] ?: false
+        if (multiDisc) {
+            DiscBlock(
+                album = album,
+                discNo = discNo,
+                discSongs = discSongs,
+                collapsed = isCollapsed,
+                playingSongId = playingSongId,
+                onPlayDisc = { onPlayTrack(discSongs, 0) },
+                onToggleCollapse = {
+                    collapsed[discNo] = !isCollapsed
+                },
+            )
+        } else {
+            // Single disc: album-level block with the album-name header
+            AlbumHeaderBlock(album, discSongs, playingSongId, onPlayTrack, isCollapsed) {
+                collapsed[discNo] = !isCollapsed
+            }
+        }
+    }
+}
+
+/** Album-level block (single-disc case): header = album name · trk · min · plays. */
+@Composable
+private fun AlbumHeaderBlock(
+    album: Album,
+    songs: List<Song>,
+    playingSongId: String?,
+    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
+    collapsed: Boolean,
+    onToggleCollapse: () -> Unit,
+) {
+    val bracket = MaterialTheme.colorScheme.primary
+    val outline = MaterialTheme.colorScheme.outline
+    val header = MaterialTheme.colorScheme.tertiary
+
+    val minutes = songs.sumOf { it.duration } / 60
+    val plays = songs.sumOf { it.playCount ?: 0L }.takeIf { it > 0L } ?: album.playCount
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+            .cyberFrame(bracket, outline)
+            .padding(6.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .pointerInput(album.id) {
+                    detectTapGestures(
+                        onTap = { if (songs.isNotEmpty()) onPlayTrack(songs, 0) },
+                        onDoubleTap = { onToggleCollapse() },
+                    )
+                }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 album.name,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp,
                 color = header,
@@ -132,7 +277,7 @@ private fun TrackManifest(
             Spacer(Modifier.width(12.dp))
             Text(
                 buildString {
-                    append("${songs.size} trk · $totalMinutes min")
+                    append("${songs.size} trk · $minutes min")
                     if (plays != null) append(" · ${plays} play" + (if (plays == 1L) "" else "s"))
                 },
                 fontFamily = FontFamily.Monospace,
@@ -142,18 +287,28 @@ private fun TrackManifest(
             )
         }
 
-        // Divider under header
-        HorizontalDivider(
-            color = outline,
-            thickness = 0.5.dp,
-            modifier = Modifier.padding(horizontal = 10.dp),
-        )
+        if (!collapsed) {
+            HorizontalDivider(
+                color = outline,
+                thickness = 0.5.dp,
+                modifier = Modifier.padding(horizontal = 10.dp),
+            )
 
-        content()
+            songs.forEach { song ->
+                TrackRow(
+                    song = song,
+                    songs = songs,
+                    playingSongId = playingSongId,
+                    onPlayTrack = onPlayTrack,
+                    startIndex = songs.indexOfFirst { it.id == song.id },
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
     }
 }
 
-// ---------- LANDSCAPE: hero+info left, framed tracks right ----------
+// ---------- LANDSCAPE: hero+info left, disc blocks right ----------
 
 @Composable
 private fun LandscapeAlbumDetail(
@@ -220,24 +375,21 @@ private fun LandscapeAlbumDetail(
             }
         }
 
-        // RIGHT pane: cyber-framed track manifest — weighted, no more overlap
-        TrackManifest(
-            album = album,
-            songs = songs,
-            modifier = Modifier.weight(0.62f),
+        // RIGHT pane: scrollable stack of per-disc cyber blocks
+        LazyColumn(
+            Modifier
+                .weight(0.62f)
+                .fillMaxHeight()
         ) {
-            TracksList(
-                songs = songs,
-                isLoading = isLoading,
-                playingSongId = playingSongId,
-                onPlayTrack = onPlayTrack,
-                modifier = Modifier.fillMaxSize(),
-            )
+            item(key = "disc_blocks") {
+                DiscBlocks(album, songs, isLoading, playingSongId, onPlayTrack)
+            }
+            item(key = "footer") { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
 
-// ---------- PORTRAIT: stacked layout with framed tracklist ----------
+// ---------- PORTRAIT: stacked layout with per-disc blocks ----------
 
 @Composable
 private fun PortraitAlbumDetail(
@@ -320,27 +472,9 @@ private fun PortraitAlbumDetail(
             }
         }
 
-        // Cyber-framed track manifest (disc-split tracks inside, height-capped)
-        item(key = "manifest") {
-            TrackManifest(
-                album = album,
-                songs = songs,
-                modifier = Modifier,
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 200.dp, max = 640.dp)
-                ) {
-                    TracksList(
-                        songs = songs,
-                        isLoading = isLoading,
-                        playingSongId = playingSongId,
-                        onPlayTrack = onPlayTrack,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
+        // Per-disc cyber blocks
+        item(key = "disc_blocks") {
+            DiscBlocks(album, songs, isLoading, playingSongId, onPlayTrack)
         }
 
         item(key = "footer") { Spacer(Modifier.height(24.dp)) }
@@ -395,65 +529,6 @@ private fun groupByDisc(songs: List<Song>): Map<Int, List<Song>> {
     return map
 }
 
-/**
- * Disc-split tracklist for LazyColumn scope: emits disc headers (crimson, only
- * when there is more than one disc) followed by that disc's tracks.
- * Track indexing spans the WHOLE album, so "play from here" keeps the full queue.
- */
-private fun androidx.compose.foundation.lazy.LazyListScope.DiscSplitTracks(
-    songs: List<Song>,
-    isLoading: Boolean,
-    playingSongId: String?,
-    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
-) {
-    if (isLoading && songs.isEmpty()) {
-        item(key = "loading") { Text("Loading tracks...", Modifier.padding(16.dp)) }
-        return
-    }
-
-    val discs = groupByDisc(songs)
-    val multiDisc = discs.size > 1
-
-    discs.forEach { (discNo, discSongs) ->
-        if (multiDisc) {
-            item(key = "disc_header_$discNo") {
-                Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text(
-                        "Disc $discNo",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.tertiary,   // crimson
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.tertiaryContainer, // deep wine
-                        thickness = 1.dp,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-            }
-        }
-        items(discSongs, key = { it.id }) { song ->
-            val startIndex = songs.indexOfFirst { it.id == song.id }
-            TrackRow(song, songs, playingSongId, onPlayTrack, startIndex)
-        }
-    }
-}
-
-/** Scrollable tracklist — inside the manifest panel, disc-split. */
-@Composable
-private fun TracksList(
-    songs: List<Song>,
-    isLoading: Boolean,
-    playingSongId: String?,
-    onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyColumn(modifier.fillMaxSize()) {
-        DiscSplitTracks(songs, isLoading, playingSongId, onPlayTrack)
-        item(key = "footer") { Spacer(Modifier.height(12.dp)) }
-    }
-}
-
 @Composable
 private fun TrackRow(
     song: Song,
@@ -504,4 +579,6 @@ fun formatSeconds(total: Int): String {
     val m = total / 60
     val s = total % 60
     return "%d:%02d".format(m, s)
+}
+
 }
