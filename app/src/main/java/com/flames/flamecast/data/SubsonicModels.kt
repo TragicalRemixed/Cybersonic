@@ -1,8 +1,13 @@
-// SubsonicModels.kt — v0.2.2
+// SubsonicModels.kt — v0.3.0
 // v0.1.3: Artist gets artistImageUrl
 // v0.2.0: feature — Album gets genres + releaseTypes (OpenSubsonic, fed by Picard tags); ArtistInfo2 for biography
 // v0.2.1: Album gets releaseDate + created (fallbacks for album meta)
 // v0.2.2: releaseDate is an object {year,month,day}, not a string (parse crash fix) — full-file clean paste
+// v0.2.3: playCount added to Artist + Album (Total Plays sorting)
+// v0.2.4: discNumber added to Song (disc splits on album page)
+// v0.2.5: playCount added to Song (per-disc play counts on album page)
+// v0.3.0: no model changes — scrobbling fires from PlaybackService via URL (response is the
+//         standard subsonic-response envelope, not deserialized). Ledger reconciled.
 package com.flames.flamecast.data
 
 import kotlinx.serialization.SerialName
