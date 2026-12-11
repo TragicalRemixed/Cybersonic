@@ -1,4 +1,4 @@
-// AlbumDetailScreen.kt — v0.5.1
+// AlbumDetailScreen.kt — v0.5.4
 // v0.2.0: LANDSCAPE — two-pane: hero+info left, tracklist right (portrait unchanged)
 // v0.3.0: DISC SPLITS — multi-disc albums get crimson "Disc N" headers; portrait + landscape both
 // v0.4.0: CYBER FRAME — yellow corner brackets + border, crimson tactical header on the tracklist panel
@@ -7,6 +7,9 @@
 //         double-tap collapses the block. Album-level header kept above the blocks.
 // v0.5.1: disc plays computed from per-song playCount (real data), album plays as fallback — full clean paste
 // v0.5.2: fix — single tap toggles collapse, double tap plays the disc (expansion was unreliable)
+// v0.5.3: fix — collapse toggle read stale captured state in BOTH branches; now reads the live state map
+// v0.5.4: PLAY BUTTON — rectangular cyber-styled "PLAY ▶" matching the disc blocks (bracket frame, mono);
+//         compact. Replaces the rounded yellow pill in both orientations.
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
@@ -19,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
@@ -89,6 +91,49 @@ private fun Modifier.cyberFrame(
     // Bottom-right bracket
     drawLine(bracket, Offset(w, h), Offset(w - arm, h), strokeWidth = sw)
     drawLine(bracket, Offset(w, h), Offset(w, h - arm), strokeWidth = sw)
+}
+
+// ---------- Cyber play button (Concept 1: the bracket button) ----------
+
+/**
+ * Rectangular cyber-styled play button: glass-dark fill, thin outline border,
+ * yellow corner brackets, mono "PLAY" with a triangle glyph. Matches the disc
+ * blocks' frame language. Compact: 40dp tall, content-hugging width.
+ */
+@Composable
+private fun CyberPlayButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bracket = MaterialTheme.colorScheme.primary        // acid yellow
+    val outline = MaterialTheme.colorScheme.outline        // thin grey border
+    val content = MaterialTheme.colorScheme.onSurface
+
+    Box(
+        modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+            .cyberFrame(bracket, outline)
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Triangle glyph drawn from geometry — subtler than the fat Material icon
+            Text("▶", fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = bracket)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "PLAY",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                color = content,
+            )
+        }
+    }
 }
 
 // ---------- Per-disc block ----------
@@ -324,7 +369,7 @@ private fun LandscapeAlbumDetail(
     onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
-        // LEFT pane: cover, title, artist, meta, play pill
+        // LEFT pane: cover, title, artist, meta, play button
         Column(
             Modifier
                 .weight(0.38f)
@@ -362,20 +407,10 @@ private fun LandscapeAlbumDetail(
                 maxLines = 1,
             )
             AlbumMetaText(album)
-            Button(
-                onClick = { if (songs.isNotEmpty()) onPlayTrack(songs, 0) },
+            CyberPlayButton(
                 enabled = songs.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            ) {
-                Icon(Icons.Filled.PlayArrow, null, Modifier.size(24.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Play", style = MaterialTheme.typography.titleSmall)
-            }
+                onClick = { onPlayTrack(songs, 0) },
+            )
         }
 
         // RIGHT pane: scrollable stack of per-disc cyber blocks
@@ -454,24 +489,18 @@ private fun PortraitAlbumDetail(
             }
         }
 
-        // Play pill
+        // Cyber play button — compact, matching the disc blocks below
         item(key = "play") {
-            Button(
-                onClick = { if (songs.isNotEmpty()) onPlayTrack(songs, 0) },
-                enabled = songs.isNotEmpty(),
-                modifier = Modifier
+            Box(
+                Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 32.dp, vertical = 20.dp)
-                    .height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
+                    .padding(vertical = 20.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.PlayArrow, null, Modifier.size(28.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Play", style = MaterialTheme.typography.titleMedium)
+                CyberPlayButton(
+                    enabled = songs.isNotEmpty(),
+                    onClick = { onPlayTrack(songs, 0) },
+                )
             }
         }
 
