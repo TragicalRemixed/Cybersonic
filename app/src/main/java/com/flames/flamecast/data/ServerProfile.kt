@@ -56,6 +56,10 @@ class ServerRepository(private val context: Context) {
     fun streamUrl(profile: ServerProfile, songId: String): String =
         "${profile.baseUrl}/rest/stream.view?id=$songId&format=raw&${authParams(profile)}"
 
+    /** Scrobble URL for a song — WITH auth token attached. Fired when the track finishes. */
+    fun scrobbleUrl(profile: ServerProfile, songId: String): String =
+        "${profile.baseUrl}/rest/scrobble.view?id=$songId&submission=true&${authParams(profile)}"
+
     fun coverUrl(profile: ServerProfile, coverArtId: String?): String? =
         coverArtId?.let { "${profile.baseUrl}/rest/getCoverArt.view?id=$it&size=600&${authParams(profile)}" }
 
