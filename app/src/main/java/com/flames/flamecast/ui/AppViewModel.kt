@@ -233,7 +233,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 servers.coverUrl(profile, art)?.let { coverMap[song.id] = it }
             }
         }
-        val items = songs.map { songToMediaItem(servers.streamUrl(profile, it.id), it) }
+        val items = songs.map { songToMediaItem(servers.streamUrl(profile, it.id), servers.scrobbleUrl(profile, it.id), it) }
         controller?.run {
             setMediaItems(items, startIndex, 0)
             prepare()
