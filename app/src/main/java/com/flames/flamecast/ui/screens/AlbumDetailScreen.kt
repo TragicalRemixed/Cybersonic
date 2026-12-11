@@ -112,6 +112,7 @@ private fun CyberPlayButton(
 
     Box(
         modifier
+            .fillMaxWidth()
             .height(40.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
@@ -410,6 +411,7 @@ private fun LandscapeAlbumDetail(
             CyberPlayButton(
                 enabled = songs.isNotEmpty(),
                 onClick = { onPlayTrack(songs, 0) },
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
@@ -500,6 +502,7 @@ private fun PortraitAlbumDetail(
                 CyberPlayButton(
                     enabled = songs.isNotEmpty(),
                     onClick = { onPlayTrack(songs, 0) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 )
             }
         }
