@@ -42,6 +42,7 @@ import com.flames.flamecast.ui.screens.LibraryScreen
 import com.flames.flamecast.ui.screens.NowPlayingBar
 import com.flames.flamecast.ui.screens.NowPlayingSheet
 import com.flames.flamecast.ui.screens.SettingsScreen
+import com.flames.flamecast.ui.theme.CyberTypography
 
 // Palette derived from the user's cyberpunk moodboard:
 // #000000 base, #c5003c crimson, #880425 deep wine, #f3e600 acid yellow, #55ead4 neon teal
@@ -251,5 +252,9 @@ class MainActivity : ComponentActivity() {
  */
 @Composable
 fun FlamecastTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = FlamecastColors, content = content)
+    MaterialTheme(
+        colorScheme = FlamecastColors,
+        typography = CyberTypography,   // ← Share Tech Mono everywhere
+        content = content,
+    )
 }
