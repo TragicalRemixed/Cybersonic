@@ -37,7 +37,7 @@ fun LibraryScreen(
     var sortMode by rememberSaveable { mutableStateOf(SortOption.ALPHABETICAL) }
 
     val gridState = rememberLazyGridState()
-    LaunchedEffect(sortMode) {                       // ← ADD these three lines
+    LaunchedEffect(sortMode) {
         gridState.animateScrollToItem(0)
     }
 
