@@ -1,4 +1,4 @@
-// AlbumDetailScreen.kt — v0.5.4
+// AlbumDetailScreen.kt — v0.5.5
 // v0.2.0: LANDSCAPE — two-pane: hero+info left, tracklist right (portrait unchanged)
 // v0.3.0: DISC SPLITS — multi-disc albums get crimson "Disc N" headers; portrait + landscape both
 // v0.4.0: CYBER FRAME — yellow corner brackets + border, crimson tactical header on the tracklist panel
@@ -9,7 +9,8 @@
 // v0.5.2: fix — single tap toggles collapse, double tap plays the disc (expansion was unreliable)
 // v0.5.3: fix — collapse toggle read stale captured state in BOTH branches; now reads the live state map
 // v0.5.4: PLAY BUTTON — rectangular cyber-styled "PLAY ▶" matching the disc blocks (bracket frame, mono);
-//         compact. Replaces the rounded yellow pill in both orientations.
+//         compact. Replaces the rounded yellow pill in both orientations. Later widened to block width.
+// v0.5.5: FONT — all hardcoded FontFamily.Monospace swapped for CyberMono (Share Tech Mono)
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
@@ -36,7 +37,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.flames.flamecast.data.Album
 import com.flames.flamecast.data.Song
+import com.flames.flamecast.ui.theme.CyberMono
 
 @Composable
 fun AlbumDetailScreen(
@@ -97,8 +98,8 @@ private fun Modifier.cyberFrame(
 
 /**
  * Rectangular cyber-styled play button: glass-dark fill, thin outline border,
- * yellow corner brackets, mono "PLAY" with a triangle glyph. Matches the disc
- * blocks' frame language. Compact: 40dp tall, content-hugging width.
+ * yellow corner brackets, Share Tech Mono "PLAY" with a triangle glyph.
+ * Matches the disc blocks' frame language. Block-width, 40dp tall.
  */
 @Composable
 private fun CyberPlayButton(
@@ -123,11 +124,11 @@ private fun CyberPlayButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Triangle glyph drawn from geometry — subtler than the fat Material icon
-            Text("▶", fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = bracket)
+            Text("▶", fontFamily = CyberMono, fontSize = 13.sp, color = bracket)
             Spacer(Modifier.width(8.dp))
             Text(
                 "PLAY",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = CyberMono,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp,
@@ -186,7 +187,7 @@ private fun DiscBlock(
         ) {
             Text(
                 "Disc $discNo",
-                fontFamily = FontFamily.Monospace,
+                fontFamily = CyberMono,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp,
@@ -200,7 +201,7 @@ private fun DiscBlock(
                     append("${discSongs.size} trk · $minutes min")
                     if (plays != null) append(" · ${plays} play" + (if (plays == 1L) "" else "s"))
                 },
-                fontFamily = FontFamily.Monospace,
+                fontFamily = CyberMono,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -314,7 +315,7 @@ private fun AlbumHeaderBlock(
         ) {
             Text(
                 album.name,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = CyberMono,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp,
@@ -329,7 +330,7 @@ private fun AlbumHeaderBlock(
                     append("${songs.size} trk · $minutes min")
                     if (plays != null) append(" · ${plays} play" + (if (plays == 1L) "" else "s"))
                 },
-                fontFamily = FontFamily.Monospace,
+                fontFamily = CyberMono,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -491,20 +492,13 @@ private fun PortraitAlbumDetail(
             }
         }
 
-        // Cyber play button — compact, matching the disc blocks below
+        // Cyber play button — block width, matching the disc blocks below
         item(key = "play") {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 20.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CyberPlayButton(
-                    enabled = songs.isNotEmpty(),
-                    onClick = { onPlayTrack(songs, 0) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                )
-            }
+            CyberPlayButton(
+                enabled = songs.isNotEmpty(),
+                onClick = { onPlayTrack(songs, 0) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp),
+            )
         }
 
         // Per-disc cyber blocks
