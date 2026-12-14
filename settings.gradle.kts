@@ -1,8 +1,5 @@
 pluginManagement {
     repositories { google(); mavenCentral(); gradlePluginPortal() }
-    plugins {
-        id("com.google.devtools.ksp") version "2.0.21-1.0.28"
-    }
 }
 
 dependencyResolutionManagement {
@@ -10,4 +7,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Cybersonic"
+
 include(":app")
