@@ -5,6 +5,8 @@
 // v0.6.3: BackHandler — system back gesture closes sheet/album/artist before exit
 // v0.6.4: album detail takes precedence over artist page (album opened from artist page)
 // v0.6.5: rotation survives — nav state kept as savable IDs, objects resurrected from library state
+// v0.7.0: the app now has a cover-image disk cache. Once you've seen a cover online, it stays on the phone and shows up even when offline.
+
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -31,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
 import com.flames.flamecast.data.Album
 import com.flames.flamecast.data.Artist
 import com.flames.flamecast.data.ServerRepository
@@ -50,7 +55,7 @@ private val CyberBlack = Color(0xFF000000)
 private val CyberSurface = Color(0xFF0A0A0C)     // near-black, subtle lift
 private val CyberSurfaceHigh = Color(0xFF131318)  // cards/player bar
 private val CyberPink = Color(0xFFC5003C)        // crimson
-private val CyberPinkDim = Color(0xFF880425)     // deep wine (containers)
+private val CyberPinkDim = Color(0xFF880425)      // deep wine (containers)
 private val CyberYellow = Color(0xFFF3E600)      // acid yellow — PRIMARY
 private val CyberTeal = Color(0xFF55EAD4)        // neon teal — secondary/description text
 private val CyberWhite = Color(0xFFEAEAF0)       // main text, slightly cool white
@@ -79,7 +84,22 @@ private val FlamecastColors = darkColorScheme(
     error = Color(0xFFFF5449),
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), ImageLoaderFactory {
+
+    /** COVER CACHE: 250 MB of album art on disk. Because auth URLs are now
+     *  stable (ServerProfile.kt change), a cover downloaded once is reused
+     *  forever — including when the server is unreachable. */
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this)
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("covers"))
+                    .maxSizeBytes(250L * 1024 * 1024)
+                    .build()
+            }
+            .respectCacheHeaders(false)   // Subsonic serves no cache headers; force retention
+            .build()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -109,7 +129,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = openAlbum != null) { openAlbumId = null }
 
                 // NOTE: library auto-loads via AppViewModel once the saved profile
-                // arrives from DataStore (see AppViewModel v0.4.0+).
+                // arrives from DataStore (see AppViewModel v0.7.0+: offline-first).
 
                 Scaffold(bottomBar = {
                     NowPlayingBar(
