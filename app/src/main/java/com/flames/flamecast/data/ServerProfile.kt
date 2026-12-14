@@ -36,6 +36,8 @@ data class ServersState(
     val active: ServerProfile? get() = profiles.getOrNull(activeIndex)
 }
 
+private val appAuthCache = mutableMapOf<ServerProfile, String>()
+
 class ServerRepository(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val KEY_PROFILES = stringPreferencesKey("profiles_json")
@@ -66,14 +68,11 @@ class ServerRepository(private val context: Context) {
     fun coverUrl(profile: ServerProfile, coverArtId: String?): String? =
         coverArtId?.let { "${profile.baseUrl}/rest/getCoverArt.view?id=$it&size=600&${authParams(profile)}" }
 
-    /** Memory slot: auth string per server profile, created once, reused forever. */
-    private val authCache = mutableMapOf<ServerProfile, String>()
-
     /** Stable salt+token for this profile (computed once on first use, then reused).
      *  Needed so the image cache sees identical URLs across sessions.
      *  Subsonic tokens don't expire server-side, so this stays valid. */
     fun authParams(profile: ServerProfile): String =
-        authCache.getOrPut(profile) {
+        appAuthCache.getOrPut(profile) {
             val salt = UUID.randomUUID().toString().replace("-", "").take(12)
             val token = md5Hex(profile.password + salt)
             "u=${profile.username}&t=$token&s=$salt&v=1.16.1&c=Flamecast"
