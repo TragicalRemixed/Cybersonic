@@ -1,8 +1,9 @@
 // AppViewModel.kt — v0.6.0
 // v0.5.1: clean sequential loadArtistPage
 // v0.5.2: clearTestMessage (resets stale ping text when revisiting Settings tab)
-// v0.6.0: full library — getAlbumList2 paginated (all albums, not just recent 20);
-//         albums field added to UiState; artistPlayCounts derived from album plays
+// v0.6.0: full library — getAlbumList2 paginated (all albums, not just recent 20); albums field added to UiState; artistPlayCounts derived from album plays
+// v0.7.0: OFFLINE-FIRST. On startup, load the saved notebook INSTANTLY (works offline) Then fetch fresh data from the server and save it to the notebook, so next offline open is up to date.
+
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -53,6 +54,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val servers = ServerRepository(app)
     private val music = MusicRepository(servers)
 
+    /** THE NOTEBOOK — offline library storage. */
+    private val db by lazy { CybersonicDatabase.get(app) }
+
     /** mediaId -> authenticated cover URL, built when a queue is enqueued */
     private val coverMap = mutableMapOf<String, String>()
 
@@ -74,11 +78,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (active != null && active.baseUrl.isNotBlank() &&
                     active != libraryLoadedForProfile) {
                     libraryLoadedForProfile = active
+
+                    // STEP 1: show whatever is saved on disk, RIGHT NOW.
+                    //         (First ever launch: nothing saved yet, this does nothing.)
+                    loadFromNotebook(active)
+
+                    // STEP 2: try the server for fresh data.
+                    //         Offline? It fails silently — Step 1's data stays on screen.
                     loadLibrary()
                 }
             }
         }
         viewModelScope.launch { buildController() }
+    }
+
+    /** Read the saved library from the phone's disk into the screen state. Instant. */
+    private suspend fun loadFromNotebook(profile: ServerProfile) {
+        val sk = serverKeyOf(profile)
+        val dao = db.libraryDao()
+        if (dao.countAlbums(sk) == 0) return   // cold install — nothing saved yet
+
+        val savedArtists = dao.loadArtists(sk).map { it.toModel() }
+        val savedAlbums = dao.loadAlbums(sk).map { it.toModel() }
+
+        // Artist play counts, derived the same way the online path does it
+        val playCounts = mutableMapOf<String, Long>()
+        savedAlbums.forEach { album ->
+            val aid = album.artistId ?: return@forEach
+            playCounts[aid] = (playCounts[aid] ?: 0L) + (album.playCount ?: 0L)
+        }
+
+        _ui.value = _ui.value.copy(
+            artists = savedArtists,
+            albums = savedAlbums,
+            artistPlayCounts = playCounts,
+            isLoading = false,
+            error = null,
+        )
     }
 
     private suspend fun buildController() {
@@ -182,6 +218,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 artistPlayCounts = playCounts,
                 isLoading = false,
             )
+
+            // WRITE TO THE NOTEBOOK: save this fresh copy for next offline open.
+            // If this fails, no big deal — next sync fixes it.
+            runCatching {
+                val sk = serverKeyOf(profile)
+                val dao = db.libraryDao()
+                dao.clearArtists(sk)
+                dao.clearAlbums(sk)
+                dao.saveArtists(artists.map { it.toEntity(sk) })
+                dao.saveAlbums(all.map { it.toEntity(sk) })
+            }
+
         } catch (e: Exception) {
             _ui.value = _ui.value.copy(isLoading = false, error = e.message)
         }
