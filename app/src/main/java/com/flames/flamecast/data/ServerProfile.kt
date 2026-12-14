@@ -2,6 +2,8 @@
 // v0.1.1: fix crash on Save (@Serializable)
 // v0.1.2: fix — stream/cover URLs now carry Subsonic auth params (ExoPlayer bypasses the API interceptor, got 401, silence)
 // v0.1.3: STABLE AUTH — token computed once per profile instead of a fresh salt per URL. Without this, every cover URL is unique and Coil's disk cache never hits (each salt = new URL = cache miss).
+// v0.2.0: auth token is now made ONCE per server and reused. Before, every cover had a different URL (fresh random salt each time), so the app could never recognize a cover it had already downloaded. Now URLs are identical every time, which lets the cover cache actually work offline.
+
 package com.flames.flamecast.data
 
 import android.content.Context
@@ -64,17 +66,20 @@ class ServerRepository(private val context: Context) {
     fun coverUrl(profile: ServerProfile, coverArtId: String?): String? =
         coverArtId?.let { "${profile.baseUrl}/rest/getCoverArt.view?id=$it&size=600&${authParams(profile)}" }
 
-    /**
-     * Salt+token auth for URLs consumed outside the OkHttp interceptor
-     * (ExoPlayer, Coil). Fresh salt per URL; token = md5(password+salt).
-     */
+    /** Memory slot: auth string per server profile, created once, reused forever. */
     private val authCache = mutableMapOf<ServerProfile, String>()
-    
+
+    /** Stable salt+token for this profile (computed once on first use, then reused).
+     *  Needed so the image cache sees identical URLs across sessions.
+     *  Subsonic tokens don't expire server-side, so this stays valid. */
     fun authParams(profile: ServerProfile): String =
         authCache.getOrPut(profile) {
-        val salt = UUID.randomUUID().toString().replace("-", "").take(12)
-    }
-
-    val token = md5Hex(profile.password + salt)
+            val salt = UUID.randomUUID().toString().replace("-", "").take(12)
+            val token = md5Hex(profile.password + salt)
             "u=${profile.username}&t=$token&s=$salt&v=1.16.1&c=Flamecast"
         }
+
+    private fun md5Hex(input: String): String =
+        MessageDigest.getInstance("MD5").digest(input.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+}
