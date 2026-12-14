@@ -1,6 +1,7 @@
 // ServerProfile.kt — v0.1.2
 // v0.1.1: fix crash on Save (@Serializable)
 // v0.1.2: fix — stream/cover URLs now carry Subsonic auth params (ExoPlayer bypasses the API interceptor, got 401, silence)
+// v0.1.3: STABLE AUTH — token computed once per profile instead of a fresh salt per URL. Without this, every cover URL is unique and Coil's disk cache never hits (each salt = new URL = cache miss).
 package com.flames.flamecast.data
 
 import android.content.Context
@@ -67,13 +68,13 @@ class ServerRepository(private val context: Context) {
      * Salt+token auth for URLs consumed outside the OkHttp interceptor
      * (ExoPlayer, Coil). Fresh salt per URL; token = md5(password+salt).
      */
-    fun authParams(profile: ServerProfile): String {
+    private val authCache = mutableMapOf<ServerProfile, String>()
+    
+    fun authParams(profile: ServerProfile): String =
+        authCache.getOrPut(profile) {
         val salt = UUID.randomUUID().toString().replace("-", "").take(12)
-        val token = md5Hex(profile.password + salt)
-        return "u=${profile.username}&t=$token&s=$salt&v=1.16.1&c=Flamecast"
     }
 
-    private fun md5Hex(input: String): String =
-        MessageDigest.getInstance("MD5").digest(input.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-}
+    val token = md5Hex(profile.password + salt)
+            "u=${profile.username}&t=$token&s=$salt&v=1.16.1&c=Flamecast"
+        }
