@@ -72,9 +72,9 @@ interface LibraryDao {
 
 // ---------- The database itself (one single copy for the whole app) ----------
 
-@Database(entities = [ArtistEntity::class, AlbumEntity::class], version = 1)
+@Database(entities = [ArtistEntity::class, AlbumEntity::class], version = 1, exportSchema = false)
 abstract class CybersonicDatabase : RoomDatabase() {
-    abstract fun libraryDao(): LibraryDao()
+    abstract fun libraryDao(): LibraryDao
 
     companion object {
         @Volatile private var instance: CybersonicDatabase? = null
