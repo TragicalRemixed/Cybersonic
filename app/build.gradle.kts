@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -46,6 +47,8 @@ android {
 }
 
 dependencies {
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
     implementation(libs.material3)
@@ -53,6 +56,7 @@ dependencies {
     implementation(libs.navigation.compose)
     implementation(libs.ui.tooling.preview)
     debugImplementation(libs.ui.tooling)
+    ksp("androidx.room:room-compiler:2.6.1")
 
     // Media3 — playback + media session
     implementation(libs.media3.exoplayer)
