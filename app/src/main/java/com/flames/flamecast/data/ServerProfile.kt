@@ -67,18 +67,10 @@ class ServerRepository(private val context: Context) {
 
     fun coverUrl(profile: ServerProfile, coverArtId: String?): String? =
         coverArtId?.let { "${profile.baseUrl}/rest/getCoverArt.view?id=$it&size=600&${authParams(profile)}" }
-
-    /** Stable salt+token for this profile (computed once on first use, then reused).
-     *  Needed so the image cache sees identical URLs across sessions.
-     *  Subsonic tokens don't expire server-side, so this stays valid. */
-    fun authParams(profile: ServerProfile): String =
-        appAuthCache.getOrPut(profile) {
-            val salt = UUID.randomUUID().toString().replace("-", "").take(12)
-            val token = md5Hex(profile.password + salt)
-            "u=${profile.username}&t=$token&s=$salt&v=1.16.1&c=Flamecast"
-        }
-
-    private fun md5Hex(input: String): String =
-        MessageDigest.getInstance("MD5").digest(input.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+     
+    fun authParams(profile: ServerProfile): String {
+        val salt = md5Hex("flamecast-salt:" + profile.password).take(12)
+        val token = md5Hex(profile.password + salt)
+        return "u=${profile.username}&t=$token&s=$salt&v=1.16.1&c=Flamecast"
+    }
 }
