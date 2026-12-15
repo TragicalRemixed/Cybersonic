@@ -39,8 +39,35 @@ data class AlbumEntity(
     val year: Int? = null,
     val created: String? = null,
     val duration: Int = 0,
-    val genres: String = "",        // "Rock;Pop" — plain text, semicolon-joined
-    val releaseTypes: String = "",  // "Album;Live" — plain text, semicolon-joined
+    val genres: String = "",        // "Rock;Pop" — semicolon-joined
+    val releaseTypes: String = "",  // "Album;Live" — semicolon-joined
+)
+
+@Entity(tableName = "songs")
+data class SongEntity(
+    @PrimaryKey val key: String,   // "server|user:albumId:songId" (scoped to album so re-fetching an album replaces cleanly)
+    val serverKey: String,
+    val albumId: String,
+    val id: String,
+    val parent: String? = null,
+    val title: String,
+    val album: String? = null,
+    val artist: String? = null,
+    val track: Int? = null,
+    val year: Int? = null,
+    val coverArt: String? = null,
+    val duration: Int = 0,
+    val contentType: String? = null,
+)
+
+@Entity(tableName = "artist_bios")
+data class ArtistBioEntity(
+    @PrimaryKey val key: String,   // "server|user:artistId"
+    val serverKey: String,
+    val artistId: String,
+    val biography: String? = null,
+    val lastFmUrl: String? = null,
+    val musicBrainzId: String? = null,
 )
 
 // ---------- The librarian (functions to read/write the notebook) ----------
@@ -48,31 +75,57 @@ data class AlbumEntity(
 @Dao
 interface LibraryDao {
 
+    // Artists
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveArtists(artists: List<ArtistEntity>)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun saveAlbums(albums: List<AlbumEntity>)
 
     @Query("SELECT * FROM artists WHERE serverKey = :serverKey ORDER BY name COLLATE NOCASE")
     suspend fun loadArtists(serverKey: String): List<ArtistEntity>
 
+    @Query("DELETE FROM artists WHERE serverKey = :serverKey")
+    suspend fun clearArtists(serverKey: String)
+
+    // Albums
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAlbums(albums: List<AlbumEntity>)
+
     @Query("SELECT * FROM albums WHERE serverKey = :serverKey")
     suspend fun loadAlbums(serverKey: String): List<AlbumEntity>
+
+    @Query("SELECT * FROM albums WHERE serverKey = :serverKey AND artistId = :artistId")
+    suspend fun loadAlbumsByArtist(serverKey: String, artistId: String): List<AlbumEntity>
 
     @Query("SELECT COUNT(*) FROM albums WHERE serverKey = :serverKey")
     suspend fun countAlbums(serverKey: String): Int
 
-    @Query("DELETE FROM artists WHERE serverKey = :serverKey")
-    suspend fun clearArtists(serverKey: String)
-
     @Query("DELETE FROM albums WHERE serverKey = :serverKey")
     suspend fun clearAlbums(serverKey: String)
+
+    // Songs (album tracklists)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveSongs(songs: List<SongEntity>)
+
+    @Query("SELECT * FROM songs WHERE serverKey = :serverKey AND albumId = :albumId ORDER BY track")
+    suspend fun loadSongs(serverKey: String, albumId: String): List<SongEntity>
+
+    @Query("DELETE FROM songs WHERE serverKey = :serverKey AND albumId = :albumId")
+    suspend fun clearSongs(serverKey: String, albumId: String)
+
+    // Artist bios
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveBio(bio: ArtistBioEntity)
+
+    @Query("SELECT * FROM artist_bios WHERE serverKey = :serverKey AND artistId = :artistId LIMIT 1")
+    suspend fun loadBio(serverKey: String, artistId: String): ArtistBioEntity?
 }
 
 // ---------- The database itself (one single copy for the whole app) ----------
 
-@Database(entities = [ArtistEntity::class, AlbumEntity::class], version = 1, exportSchema = false)
+@Database(
+    entities = [ArtistEntity::class, AlbumEntity::class, SongEntity::class, ArtistBioEntity::class],
+    version = 2,
+    exportSchema = false,
+)
 abstract class CybersonicDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
 
@@ -85,7 +138,11 @@ abstract class CybersonicDatabase : RoomDatabase() {
                     context.applicationContext,
                     CybersonicDatabase::class.java,
                     "cybersonic.db",
-                ).build().also { instance = it }
+                )
+                // Simple and safe: schema changed -> start the notebook fresh once.
+                // Open the app online once and the library re-syncs automatically.
+                .fallbackToDestructiveMigration()
+                .build().also { instance = it }
             }
     }
 }
@@ -129,7 +186,6 @@ fun Album.toEntity(serverKey: String) = AlbumEntity(
     year = year,
     created = created,
     duration = duration,
-    // Lists become plain text. Semicolon = separator. ";" inside a genre name is basically unheard of.
     genres = genres.mapNotNull { it.name }.filter { it.isNotBlank() }.joinToString(";"),
     releaseTypes = releaseTypes.joinToString(";"),
 )
@@ -147,4 +203,33 @@ fun AlbumEntity.toModel() = Album(
     duration = duration,
     genres = genres.split(";").filter { it.isNotBlank() }.map { Genre(it) },
     releaseTypes = releaseTypes.split(";").filter { it.isNotBlank() },
+)
+
+fun Song.toEntity(serverKey: String, albumId: String) = SongEntity(
+    key = "$serverKey|$albumId|$id",
+    serverKey = serverKey,
+    albumId = albumId,
+    id = id,
+    parent = parent,
+    title = title,
+    album = album,
+    artist = artist,
+    track = track,
+    year = year,
+    coverArt = coverArt,
+    duration = duration,
+    contentType = contentType,
+)
+
+fun SongEntity.toModel() = Song(
+    id = id,
+    parent = parent,
+    title = title,
+    album = album,
+    artist = artist,
+    track = track,
+    year = year,
+    coverArt = coverArt,
+    duration = duration,
+    contentType = contentType,
 )
