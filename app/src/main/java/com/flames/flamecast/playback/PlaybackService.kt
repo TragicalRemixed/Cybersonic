@@ -1,7 +1,3 @@
-// PlaybackService.kt — v0.2.0
-// v0.1.1: attempted back-buffer retain — API unavailable in our Media3 version, reverted
-// v0.2.0: SCROBBLE — tracks that finish naturally fire scrobble.view to the server,
-//         so play counts in Navidrome (and our Total Plays sorting) stay honest.
 package com.flames.flamecast.playback
 
 import android.content.Intent
@@ -13,23 +9,30 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Key used to smuggle the scrobble URL inside a MediaItem's request-metadata extras. */
 internal const val SCROBBLE_URL_KEY = "scrobble_url"
 
+/** Cache size: 2 GB. Roughly 250 average-quality songs. */
+private const val CACHE_SIZE_BYTES: Long = 2L * 1024 * 1024 * 1024
+
 /**
- * Gapless playback happens for free: ExoPlayer buffers the next MediaItem
- * while the current one plays. We just hand it the full queue of stream URLs.
- *
- * Scrobbling: whoever builds the queue stuffs a scrobble URL into each item.
- * When a track ends NATURALLY (MEDIA_ITEM_TRANSITION_REASON_AUTO), we fire it.
- * Manual skips replace the pending scrobble without counting — honest stats.
+ * CACHE: audio flows through CacheDataSource — first play downloads from the server AND writes to disk simultaneously; replays come straight from disk with the network dead. Oldest-unplayed stuff gets tossed automatically when the 2 GB fills up.
+ * Scrobbling: whoever builds the queue stuffs a scrobble URL into each item. When a track ends NATURALLY (MEDIA_ITEM_TRANSITION_REASON_AUTO), we fire it. Manual skips replace the pending scrobble without counting — honest stats.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -40,8 +43,33 @@ class PlaybackService : MediaSessionService() {
         .connectTimeout(10, TimeUnit.SECONDS)
         .build()
 
+    /** The playback cache. Lazily built once; lives on disk, survives restarts. */
+    private var playbackCache: SimpleCache? = null
+
     /** Scrobble URL of the item currently playing. Counted when it finishes on its own. */
     private var pendingScrobbleUrl: String? = null
+
+    /** Build (once) and return the cache-backed DataSource factory ExoPlayer reads through. */
+    private fun cacheDataSourceFactory(): CacheDataSource.Factory {
+        if (playbackCache == null) {
+            val cacheDir = File(cacheDir, "playback_cache")
+            playbackCache = SimpleCache(
+                cacheDir,
+                LeastRecentlyUsedCacheEvictor(CACHE_SIZE_BYTES),
+                StandaloneDatabaseProvider(this),
+            )
+        }
+        return CacheDataSource.Factory()
+            .setCache(playbackCache!!)
+            .setUpstreamDataSourceFactory(
+                DefaultDataSource.Factory(
+                    this,
+                    DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true),
+                )
+            )
+            // Network error? Play from cache if possible, never crash playback over caching.
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
 
     private val listener = object : Player.Listener {
 
@@ -77,6 +105,10 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true) // pause when headphones unplugged
             .setWakeMode(C.WAKE_MODE_LOCAL)
+            // THE BIG ONE: route all media loading through the cache.
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(cacheDataSourceFactory())
+            )
             .build()
 
         player.addListener(listener)
@@ -85,8 +117,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
-    /** Fire-and-forget scrobble GET on a background thread. Failures are swallowed:
-     *  a missed play-count is never worth interrupting playback over. */
+    /** Fire-and-forget scrobble GET on a background thread. Failures are swallowed: a missed play-count is never worth interrupting playback over. */
     private fun fireScrobble(url: String) {
         Thread {
             try {
@@ -110,12 +141,13 @@ class PlaybackService : MediaSessionService() {
             release()
             mediaSession = null
         }
+        playbackCache?.release()
+        playbackCache = null
         super.onDestroy()
     }
 }
 
-/** Helper to build a playable MediaItem from a Subsonic Song.
- *  Carries the authenticated scrobble URL inside request-metadata extras. */
+/** Helper to build a playable MediaItem from a Subsonic Song. Carries the authenticated scrobble URL inside request-metadata extras. */
 @OptIn(UnstableApi::class)
 fun songToMediaItem(streamUrl: String, scrobbleUrl: String?, song: com.flames.flamecast.data.Song): MediaItem =
     MediaItem.Builder()
