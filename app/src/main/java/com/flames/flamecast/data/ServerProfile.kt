@@ -73,4 +73,8 @@ class ServerRepository(private val context: Context) {
         val token = md5Hex(profile.password + salt)
         return "u=${profile.username}&t=$token&s=$salt&v=1.16.1&c=Flamecast"
     }
+
+     private fun md5Hex(input: String): String =
+        MessageDigest.getInstance("MD5").digest(input.toByteArray())
+            .joinToString("") { "%02x".format(it) }
 }
