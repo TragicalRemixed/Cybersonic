@@ -1,9 +1,3 @@
-// AppViewModel.kt — v0.6.0
-// v0.5.1: clean sequential loadArtistPage
-// v0.5.2: clearTestMessage (resets stale ping text when revisiting Settings tab)
-// v0.6.0: full library — getAlbumList2 paginated (all albums, not just recent 20); albums field added to UiState; artistPlayCounts derived from album plays
-// v0.7.0: OFFLINE-FIRST. On startup, load the saved notebook INSTANTLY (works offline) Then fetch fresh data from the server and save it to the notebook, so next offline open is up to date.
-
 package com.flames.flamecast.ui
 
 import android.app.Application
@@ -80,7 +74,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     libraryLoadedForProfile = active
 
                     // STEP 1: show whatever is saved on disk, RIGHT NOW.
-                    //         (First ever launch: nothing saved yet, this does nothing.)
                     loadFromNotebook(active)
 
                     // STEP 2: try the server for fresh data.
@@ -220,7 +213,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
 
             // WRITE TO THE NOTEBOOK: save this fresh copy for next offline open.
-            // If this fails, no big deal — next sync fixes it.
             runCatching {
                 val sk = serverKeyOf(profile)
                 val dao = db.libraryDao()
@@ -235,30 +227,100 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Load an artist's full page: discography + bio. */
+    /**
+     * Load an artist's page. NEW STRATEGY:
+     *   1. INSTANTLY derive the discography from the saved album table
+     *      (works 100% offline, covers every artist in your library)
+     *   2. Then try the server for fresh info/bio; save the bio to the notebook.
+     */
     fun loadArtistPage(artistId: String) = viewModelScope.launch {
-        val (_, api) = try { requireApi() } catch (e: Exception) { return@launch }
-        _ui.value = _ui.value.copy(artistPageLoading = true, artistPageAlbums = emptyList(), artistPageInfo = null)
-        try {
-            val artistResp = api.getArtist(artistId)
-            val infoResp = api.getArtistInfo2(artistId)
+        val profile = _ui.value.servers.active ?: return@launch
+
+        // --- STEP 1: derive from notebook. Always runs, even offline. ---
+        val sk = serverKeyOf(profile)
+        val dao = db.libraryDao()
+        val derived = dao.loadAlbumsByArtist(sk, artistId).map { it.toModel() }
+        val savedBio = dao.loadBio(sk, artistId)?.let {
+            ArtistInfo2(biography = it.biography, musicBrainzId = it.musicBrainzId, lastFmUrl = it.lastFmUrl)
+        }
+        if (derived.isNotEmpty()) {
             _ui.value = _ui.value.copy(
-                artistPageAlbums = artistResp.body.artist?.album.orEmpty(),
-                artistPageInfo = infoResp.body.artistInfo,
+                artistPageAlbums = derived,
+                artistPageInfo = savedBio,
                 artistPageLoading = false,
             )
+        } else {
+            _ui.value = _ui.value.copy(artistPageLoading = true, artistPageAlbums = emptyList(), artistPageInfo = null)
+        }
+
+        // --- STEP 2: refresh from the server. Fails silently offline;
+        //             the derived page from Step 1 stays on screen. ---
+        try {
+            val (_, api) = requireApi()
+            val artistResp = api.getArtist(artistId)
+            val infoResp = api.getArtistInfo2(artistId)
+            val freshAlbums = artistResp.body.artist?.album.orEmpty()
+            val info = infoResp.body.artistInfo
+
+            _ui.value = _ui.value.copy(
+                artistPageAlbums = freshAlbums,
+                artistPageInfo = info,
+                artistPageLoading = false,
+            )
+
+            // Save bio to the notebook (if the server gave us one)
+            info?.let {
+                runCatching {
+                    dao.saveBio(
+                        ArtistBioEntity(
+                            key = "$sk|$artistId",
+                            serverKey = sk,
+                            artistId = artistId,
+                            biography = it.biography,
+                            lastFmUrl = it.lastFmUrl,
+                            musicBrainzId = it.musicBrainzId,
+                        )
+                    )
+                }
+            }
         } catch (_: Exception) {
+            // Offline or server hiccup: keep whatever Step 1 showed.
             _ui.value = _ui.value.copy(artistPageLoading = false)
         }
     }
 
+    /**
+     * Load an album's tracklist. NEW STRATEGY:
+     *   1. Show saved tracklist from the notebook instantly (offline-safe)
+     *   2. Fetch fresh from the server; save to the notebook on success.
+     */
     fun loadAlbum(albumId: String) = viewModelScope.launch {
-        val (_, api) = try { requireApi() } catch (e: Exception) { return@launch }
-        _ui.value = _ui.value.copy(albumLoading = true, albumSongs = emptyList())
+        val profile = _ui.value.servers.active ?: return@launch
+
+        // --- STEP 1: notebook-first ---
+        val sk = serverKeyOf(profile)
+        val dao = db.libraryDao()
+        val saved = dao.loadSongs(sk, albumId).map { it.toModel() }
+        if (saved.isNotEmpty()) {
+            _ui.value = _ui.value.copy(albumSongs = saved, albumLoading = false)
+        } else {
+            _ui.value = _ui.value.copy(albumLoading = true, albumSongs = emptyList())
+        }
+
+        // --- STEP 2: fresh fetch + write-behind ---
         try {
+            val (_, api) = requireApi()
             val songs = api.getAlbum(albumId).body.album?.song.orEmpty()
             _ui.value = _ui.value.copy(albumSongs = songs, albumLoading = false)
+
+            if (songs.isNotEmpty()) {
+                runCatching {
+                    dao.clearSongs(sk, albumId)
+                    dao.saveSongs(songs.map { it.toEntity(sk, albumId) })
+                }
+            }
         } catch (_: Exception) {
+            // Offline: keep the saved tracklist on screen.
             _ui.value = _ui.value.copy(albumLoading = false)
         }
     }
