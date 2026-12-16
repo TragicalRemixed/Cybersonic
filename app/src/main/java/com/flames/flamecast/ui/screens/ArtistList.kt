@@ -6,6 +6,7 @@
 // v0.1.0: FilterSortBar — sort by alphabet / total plays
 // v0.1.1: TOTAL_PLAYS uses derived artistPlayCounts map (server index lacks playCount)
 // v0.1.2: tweak — default sort is now TOTAL_PLAYS (was alphabetical)
+// v0.1.3: tweak — sort mode hoisted to MainActivity (persisted in AppSettings); survives restarts
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.background
@@ -50,8 +51,9 @@ fun ArtistList(
     isGridView: Boolean,
     onToggleView: () -> Unit,
     onArtistClick: (Artist) -> Unit,
+    sortMode: SortOption,
+    onSortChange: (SortOption) -> Unit,
 ) {
-    var sortMode by rememberSaveable { mutableStateOf(SortOption.TOTAL_PLAYS) }
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
         LaunchedEffect(sortMode) {
@@ -77,7 +79,7 @@ fun ArtistList(
                 SortOption.ALPHABETICAL,
                 SortOption.TOTAL_PLAYS,
             ),
-            onSelected = { sortMode = it },
+            onSelected = onSortChange,
         )
 
         Box(Modifier.fillMaxSize()) {

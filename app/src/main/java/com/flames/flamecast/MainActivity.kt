@@ -114,6 +114,9 @@ class MainActivity : ComponentActivity(), ImageLoaderFactory {
                 var selectedTab by rememberSaveable { mutableIntStateOf(0) }
                 var artistGridMode by rememberSaveable { mutableStateOf(true) }
 
+                // Artist sort: persisted in AppSettings, survives app restarts
+                var artistSortName by rememberSaveable { mutableStateOf(appSettings.artistSort) }
+
                 // Back stack, manually: close topmost thing first.
                 // Peel order: Now Playing sheet > Album page > Artist page > exit app.
                 // (Last enabled BackHandler wins.)
@@ -208,6 +211,14 @@ class MainActivity : ComponentActivity(), ImageLoaderFactory {
                                             },
                                             isGridView = artistGridMode,
                                             onToggleView = { artistGridMode = !artistGridMode },
+                                            sortMode = if (artistSortName == "ALPHABETICAL")
+                                                com.flames.flamecast.ui.screens.SortOption.ALPHABETICAL
+                                            else
+                                                com.flames.flamecast.ui.screens.SortOption.TOTAL_PLAYS,
+                                            onSortChange = { mode ->
+                                                artistSortName = mode.name
+                                                appSettings.artistSort = mode.name
+                                            },
                                             onArtistClick = { artist: Artist ->
                                                 vm.loadArtistPage(artist.id)
                                                 openArtistId = artist.id

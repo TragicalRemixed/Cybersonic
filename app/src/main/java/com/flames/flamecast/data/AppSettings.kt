@@ -19,4 +19,9 @@ class AppSettings(context: Context) {
     var cacheSizeGb: Long
         get() = prefs.getLong("cache_size_gb", CacheSizes.DEFAULT_GB)
         set(value) = prefs.edit().putLong("cache_size_gb", value).apply()
+
+    /** Artist list sort choice. "TOTAL_PLAYS" (default) or "ALPHABETICAL". */
+    var artistSort: String
+        get() = prefs.getString("artist_sort", "TOTAL_PLAYS") ?: "TOTAL_PLAYS"
+        set(value) = prefs.edit().putString("artist_sort", value).apply()
 }

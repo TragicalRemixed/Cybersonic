@@ -1,0 +1,28 @@
+# ===== macOS junk =====
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ===== Windows junk (future-proofing) =====
+Thumbs.db
+
+# ===== Android Studio / Gradle =====
+*.iml
+.gradle/
+/local.properties
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ===== Build outputs =====
+build/
+app/build/
+
+# ===== Signing — never ever commit keystores =====
+*.jks
+*.keystore
+
+# ===== Logs / misc =====
+*.log
+.DS_Store?
