@@ -148,6 +148,9 @@ class MainActivity : ComponentActivity(), ImageLoaderFactory {
                                         servers.coverUrl(p, album.coverArt)
                                     },
                                     playingSongId = state.nowPlaying.mediaId,
+                                    downloadState = state.downloads[album.id],
+                                    onDownload = { vm.downloadAlbum(album.id) },
+                                    onRemoveDownload = { vm.removeDownloads(album.id) },
                                     onBack = { openAlbumId = null },
                                     onPlayTrack = { songs, startIndex ->
                                         vm.playQueue(songs, startIndex)

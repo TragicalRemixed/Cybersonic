@@ -1,3 +1,11 @@
+// PlaybackService.kt — v0.4.0
+// v0.2.0: SCROBBLE — tracks that finish naturally fire scrobble.view to the server
+// v0.3.0: PLAYBACK CACHE — 2GB LRU SimpleCache; streamed songs replay offline
+//         (cache size now configurable in Settings: 1/2/5/10 GB)
+// v0.4.0: DOWNLOADS — cache is now the SHARED singleton (PlaybackCache.kt),
+//         and cache keys unified with DownloadTracker so downloaded albums
+//         are playback hits. Gapless playback: ExoPlayer buffers the next
+//         MediaItem while the current one plays.
 package com.flames.flamecast.playback
 
 import android.content.Intent
@@ -9,29 +17,24 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
-import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import com.flames.flamecast.data.AppSettings
-import com.flames.flamecast.data.CacheSizes
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Key used to smuggle the scrobble URL inside a MediaItem's request-metadata extras. */
 internal const val SCROBBLE_URL_KEY = "scrobble_url"
 
 /**
- * CACHE: audio flows through CacheDataSource — first play downloads from the server AND writes to disk simultaneously; replays come straight from disk with the network dead. Oldest-unplayed stuff gets tossed automatically when the 2 GB fills up.
- * Scrobbling: whoever builds the queue stuffs a scrobble URL into each item. When a track ends NATURALLY (MEDIA_ITEM_TRANSITION_REASON_AUTO), we fire it. Manual skips replace the pending scrobble without counting — honest stats.
+ * Scrobbling: whoever builds the queue stuffs a scrobble URL into each item.
+ * When a track ends NATURALLY (MEDIA_ITEM_TRANSITION_REASON_AUTO), we fire it.
+ * Manual skips replace the pending scrobble without counting — honest stats.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -42,33 +45,26 @@ class PlaybackService : MediaSessionService() {
         .connectTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    /** The playback cache. Lazily built once; lives on disk, survives restarts. */
-    private var playbackCache: SimpleCache? = null
-
     /** Scrobble URL of the item currently playing. Counted when it finishes on its own. */
     private var pendingScrobbleUrl: String? = null
 
-    /** Build (once) and return the cache-backed DataSource factory ExoPlayer reads through. */
-    private fun cacheDataSourceFactory(): CacheDataSource.Factory {
-        if (playbackCache == null) {
-            val cacheDir = File(cacheDir, "playback_cache")
-            val sizeGb = AppSettings(this).cacheSizeGb
-            playbackCache = SimpleCache(
-                cacheDir,
-                LeastRecentlyUsedCacheEvictor(CacheSizes.gb(sizeGb)),
-                StandaloneDatabaseProvider(this),
-            )
-        }
-        return CacheDataSource.Factory()
-            .setCache(playbackCache!!)
+    /** Cache-backed DataSource factory ExoPlayer reads through.
+     *  Uses the SHARED PlaybackCache singleton — same vault DownloadTracker
+     *  writes downloads into. Unified cache keys (mediaId) mean a downloaded
+     *  track is a playback HIT, never re-downloaded. */
+    private fun cacheDataSourceFactory(): CacheDataSource.Factory =
+        CacheDataSource.Factory()
+            .setCache(PlaybackCache.get(this))
             .setUpstreamDataSourceFactory(
                 DefaultDataSource.Factory(
                     this,
                     DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true),
                 )
             )
+            // Crucial: KEY matches DownloadTracker's customCacheKey (= mediaId)
+            // so downloaded tracks are HITS during playback, not re-downloads.
+            .setCacheKeyFactory { dataSpec -> dataSpec.customCacheKey ?: dataSpec.uri.toString() }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-    }
 
     private val listener = object : Player.Listener {
 
@@ -116,7 +112,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
-    /** Fire-and-forget scrobble GET on a background thread. Failures are swallowed: a missed play-count is never worth interrupting playback over. */
+    /** Fire-and-forget scrobble GET on a background thread. Failures are swallowed:
+     *  a missed play-count is never worth interrupting playback over. */
     private fun fireScrobble(url: String) {
         Thread {
             try {
@@ -140,13 +137,14 @@ class PlaybackService : MediaSessionService() {
             release()
             mediaSession = null
         }
-        playbackCache?.release()
-        playbackCache = null
+        // NOTE: shared singleton NOT released here — DownloadTracker may still
+        // be using it. SimpleCache cleans up when the process dies anyway.
         super.onDestroy()
     }
 }
 
-/** Helper to build a playable MediaItem from a Subsonic Song. Carries the authenticated scrobble URL inside request-metadata extras. */
+/** Helper to build a playable MediaItem from a Subsonic Song.
+ *  Carries the authenticated scrobble URL inside request-metadata extras. */
 @OptIn(UnstableApi::class)
 fun songToMediaItem(streamUrl: String, scrobbleUrl: String?, song: com.flames.flamecast.data.Song): MediaItem =
     MediaItem.Builder()

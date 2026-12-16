@@ -11,6 +11,8 @@
 // v0.5.4: PLAY BUTTON — rectangular cyber-styled "PLAY ▶" matching the disc blocks (bracket frame, mono);
 //         compact. Replaces the rounded yellow pill in both orientations. Later widened to block width.
 // v0.5.5: FONT — all hardcoded FontFamily.Monospace swapped for CyberMono (Share Tech Mono)
+// v0.6.0: DOWNLOADS — cyber "VAULT" button next to PLAY (portrait + landscape);
+//         toggles album download, shows per-album progress (x/y tracks)
 package com.flames.flamecast.ui.screens
 
 import android.content.res.Configuration
@@ -22,7 +24,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
@@ -45,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.flames.flamecast.data.Album
 import com.flames.flamecast.data.Song
+import com.flames.flamecast.playback.DownloadState
 import com.flames.flamecast.ui.theme.CyberMono
 
 @Composable
@@ -54,6 +61,9 @@ fun AlbumDetailScreen(
     isLoading: Boolean,
     coverUrl: String?,
     playingSongId: String?,
+    downloadState: DownloadState?,
+    onDownload: () -> Unit,
+    onRemoveDownload: () -> Unit,
     onBack: () -> Unit,
     onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
 ) {
@@ -61,9 +71,9 @@ fun AlbumDetailScreen(
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     if (isLandscape) {
-        LandscapeAlbumDetail(album, songs, isLoading, coverUrl, playingSongId, onBack, onPlayTrack)
+        LandscapeAlbumDetail(album, songs, isLoading, coverUrl, playingSongId, downloadState, onDownload, onRemoveDownload, onBack, onPlayTrack)
     } else {
-        PortraitAlbumDetail(album, songs, isLoading, coverUrl, playingSongId, onBack, onPlayTrack)
+        PortraitAlbumDetail(album, songs, isLoading, coverUrl, playingSongId, downloadState, onDownload, onRemoveDownload, onBack, onPlayTrack)
     }
 }
 
@@ -134,6 +144,73 @@ private fun CyberPlayButton(
                 letterSpacing = 2.sp,
                 color = content,
             )
+        }
+    }
+}
+
+// ---------- Cyber download row (the VAULT toggle) ----------
+
+/**
+ * Album download toggle, styled like the PLAY button (bracket frame, mono).
+ * States: no download → "VAULT ⬇" (download); downloading → progress x/y;
+ * fully downloaded → "IN VAULT" with a remove option on tap.
+ */
+@Composable
+private fun DownloadButtonRow(
+    downloadState: DownloadState?,
+    onDownload: () -> Unit,
+    onRemoveDownload: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bracket = MaterialTheme.colorScheme.primary        // acid yellow
+    val outline = MaterialTheme.colorScheme.outline
+    val teal = MaterialTheme.colorScheme.onSurfaceVariant  // neon teal
+
+    val completed = downloadState != null &&
+        downloadState.tracksDownloaded >= downloadState.tracksQueued && downloadState.tracksQueued > 0
+    val downloading = downloadState != null && !completed
+
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+            .cyberFrame(if (completed) teal else bracket, outline)
+            .clickable(enabled = !downloading) {
+                if (completed) onRemoveDownload() else onDownload()
+            }
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when {
+                completed -> {
+                    Icon(Icons.Filled.DownloadDone, contentDescription = "Downloaded",
+                         tint = teal, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("IN VAULT", fontFamily = CyberMono, fontSize = 12.sp,
+                         fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = teal)
+                }
+                downloading -> {
+                    Icon(Icons.Filled.Downloading, contentDescription = "Downloading",
+                         tint = bracket, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "VAULT ${downloadState.tracksDownloaded}/${downloadState.tracksQueued}",
+                        fontFamily = CyberMono, fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = bracket,
+                    )
+                }
+                else -> {
+                    Icon(Icons.Filled.Download, contentDescription = "Download",
+                         tint = bracket, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("VAULT ⬇", fontFamily = CyberMono, fontSize = 12.sp,
+                         fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                         color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
         }
     }
 }
@@ -367,6 +444,9 @@ private fun LandscapeAlbumDetail(
     isLoading: Boolean,
     coverUrl: String?,
     playingSongId: String?,
+    downloadState: DownloadState?,
+    onDownload: () -> Unit,
+    onRemoveDownload: () -> Unit,
     onBack: () -> Unit,
     onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
 ) {
@@ -414,6 +494,7 @@ private fun LandscapeAlbumDetail(
                 onClick = { onPlayTrack(songs, 0) },
                 modifier = Modifier.fillMaxWidth(),
             )
+            DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.fillMaxWidth())
         }
 
         // RIGHT pane: scrollable stack of per-disc cyber blocks
@@ -439,6 +520,9 @@ private fun PortraitAlbumDetail(
     isLoading: Boolean,
     coverUrl: String?,
     playingSongId: String?,
+    downloadState: DownloadState?,
+    onDownload: () -> Unit,
+    onRemoveDownload: () -> Unit,
     onBack: () -> Unit,
     onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
 ) {
@@ -494,11 +578,15 @@ private fun PortraitAlbumDetail(
 
         // Cyber play button — block width, matching the disc blocks below
         item(key = "play") {
-            CyberPlayButton(
-                enabled = songs.isNotEmpty(),
-                onClick = { onPlayTrack(songs, 0) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp),
-            )
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp)) {
+                CyberPlayButton(
+                    enabled = songs.isNotEmpty(),
+                    onClick = { onPlayTrack(songs, 0) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.fillMaxWidth())
+            }
         }
 
         // Per-disc cyber blocks

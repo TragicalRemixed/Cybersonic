@@ -1,0 +1,129 @@
+// DownloadTracker.kt — v0.0.1
+// Owns the Media3 DownloadManager: queues album downloads, tracks state,
+// reports to listeners (the UI subscribes). Downloads land in the SHARED
+// PlaybackCache, pinned — immune to LRU eviction, playable offline forever.
+// PHASE 1: runs in-process; downloads pause when the app dies. Phase 2
+// adds the foreground DownloadService with its own notification.
+package com.flames.flamecast.playback
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.offline.DownloadManager
+import androidx.media3.offline.DownloadRequest
+import androidx.media3.offline.DownloadService
+
+/** State of one downloadable thing (an album, in practice). */
+data class DownloadState(
+    val id: String,                    // album id
+    val tracksQueued: Int,             // how many tracks belong to this album
+    val tracksDownloaded: Int,         // completed
+    val state: Int,                    // Download.STATE_* raw value
+)
+
+/** Interface for the UI to subscribe. */
+fun interface DownloadListener {
+    fun onDownloadsChanged(states: List<DownloadState>)
+}
+
+@OptIn(UnstableApi::class)
+class DownloadTracker(context: Context) {
+
+    private val appCtx = context.applicationContext
+
+    private val dataSourceFactory = CacheDataSource.Factory()
+        .setCache(PlaybackCache.get(appCtx))
+        .setUpstreamDataSourceFactory(
+            DefaultDataSource.Factory(
+                appCtx,
+                DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true),
+            )
+        )
+        .setCacheKeyFactory { dataSpec -> dataSpec.key ?: dataSpec.uri.toString() }
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+    val downloadManager: DownloadManager = DownloadManager.Builder(appCtx)
+        .setCache(PlaybackCache.get(appCtx))
+        .setDataSourceFactory(dataSourceFactory)
+        .build()
+
+    private val listeners = mutableListOf<DownloadListener>()
+
+    init {
+        downloadManager.addListener(object : DownloadManager.Listener {
+            override fun onDownloadChanged(
+                manager: DownloadManager, download: androidx.media3.offline.Download, progressDelta: Int
+            ) { notifyListeners() }
+
+            override fun onDownloadRemoved(manager: DownloadManager, download: androidx.media3.offline.Download) {
+                notifyListeners()
+            }
+        })
+        // If Android kills us mid-batch, resume unsaved progress on next start.
+        downloadManager.resumeDownloads()
+    }
+
+    fun addListener(l: DownloadListener) {
+        listeners.add(l)
+        notifyListeners()
+    }
+
+    fun removeListener(l: DownloadListener) { listeners.remove(l) }
+
+    private fun notifyListeners() {
+        val states = currentStates()
+        listeners.forEach { it.onDownloadsChanged(states) }
+    }
+
+    /** Snapshot of all downloads, grouped by album (parsed from request data key). */
+    fun currentStates(): List<DownloadState> {
+        val downloads = downloadManager.currentDownloads
+        val byAlbum = downloads.groupBy { it.request.data.toString(Charsets.UTF_8).substringBefore('|') }
+        return byAlbum.map { (albumId, dls) ->
+            DownloadState(
+                id = albumId,
+                tracksQueued = dls.size,
+                tracksDownloaded = dls.count { it.state == androidx.media3.offline.Download.STATE_COMPLETED },
+                state = dls.maxOf { it.state },
+            )
+        }
+    }
+
+    /** Enqueue every song of an album. items = already-built MediaItems (stream URLs). */
+    fun downloadAlbum(albumId: String, items: List<MediaItem>) {
+        items.forEach { item ->
+            val request = DownloadRequest.Builder(item.mediaId, item.localConfiguration!!.uri)
+                .setData("$albumId|${item.mediaId}".toByteArray(Charsets.UTF_8))
+                .setCustomCacheKey(item.mediaId)
+                .build()
+            downloadManager.addDownload(request)
+        }
+        notifyListeners()
+    }
+
+    /** Remove every downloaded track of an album from the cache. */
+    fun removeAlbum(albumId: String) {
+        downloadManager.currentDownloads
+            .filter { it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId }
+            .forEach { downloadManager.removeDownload(it.request.id) }
+        notifyListeners()
+    }
+
+    /** Fast check: is this album fully downloaded (all queued tracks completed)? */
+    fun isAlbumDownloaded(albumId: String): Boolean {
+        val dls = downloadManager.currentDownloads
+            .filter { it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId }
+        return dls.isNotEmpty() && dls.all { it.state == androidx.media3.offline.Download.STATE_COMPLETED }
+    }
+
+    /** Partially downloaded (some tracks done, some not)? For UI state hints. */
+    fun isAlbumDownloading(albumId: String): Boolean {
+        val dls = downloadManager.currentDownloads
+            .filter { it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId }
+        return dls.any { it.state == androidx.media3.offline.Download.STATE_DOWNLOADING }
+    }
+}

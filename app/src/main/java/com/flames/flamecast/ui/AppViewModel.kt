@@ -9,6 +9,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.flames.flamecast.data.*
+import com.flames.flamecast.playback.DownloadState
+import com.flames.flamecast.playback.DownloadTracker
 import com.flames.flamecast.playback.songToMediaItem
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +43,8 @@ data class UiState(
     val artistPageAlbums: List<Album> = emptyList(),
     val artistPageInfo: ArtistInfo2? = null,
     val artistPageLoading: Boolean = false,
+    // Downloads: albumId -> state (tracks downloaded / queued / overall)
+    val downloads: Map<String, DownloadState> = emptyMap(),
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -56,6 +60,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Guards against re-loading the library on every DataStore emission */
     private var libraryLoadedForProfile: ServerProfile? = null
+
+    /** DOWNLOADS — the foreman. App-wide singleton by lazy init. */
+    private val downloads by lazy { DownloadTracker(getApplication()) }
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
@@ -83,6 +90,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch { buildController() }
+
+        // Subscribe to download progress -> UiState.downloads
+        downloads.addListener { states ->
+            _ui.value = _ui.value.copy(downloads = states.associateBy { it.id })
+        }
     }
 
     /** Read the saved library from the phone's disk into the screen state. Instant. */
@@ -353,6 +365,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun togglePlayPause() {
         controller?.run { if (isPlaying) pause() else play() }
+    }
+
+    /** Download every track of an album into the pinned vault (offline forever). */
+    fun downloadAlbum(albumId: String) {
+        val profile = _ui.value.servers.active ?: return
+        val songs = _ui.value.albumSongs
+        if (songs.isEmpty()) return
+        val items = songs.map { songToMediaItem(servers.streamUrl(profile, it.id), servers.scrobbleUrl(profile, it.id), it) }
+        downloads.downloadAlbum(albumId, items)
+    }
+
+    /** Remove an album's downloads (free the vault space). */
+    fun removeDownloads(albumId: String) {
+        downloads.removeAlbum(albumId)
     }
 
     fun next() {
