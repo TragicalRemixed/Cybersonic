@@ -76,6 +76,8 @@ private val FlamecastColors = darkColorScheme(
 )
 
 class MainActivity : ComponentActivity(), ImageLoaderFactory {
+    
+    private val appSettings by lazy { com.flames.flamecast.data.AppSettings(this) }
 
     /** COVER CACHE: 250 MB of album art on disk. Because auth URLs are now
      *  stable (ServerProfile.kt change), a cover downloaded once is reused
