@@ -1,6 +1,3 @@
-// SettingsScreen.kt — v0.1.2
-// v0.1.1: fix corrupted Name field
-// v0.1.2: fix — accept modifier param so caller can apply insets padding (content was hidden under status bar)
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.layout.*
@@ -9,17 +6,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.flames.flamecast.data.CacheSizes
 import com.flames.flamecast.data.ServerProfile
 
-/**
- * The real deal now: edit every profile field, add/remove servers,
- * tap a radio to make one active, "Test" pings it, Save persists via DataStore.
- */
 @Composable
 fun SettingsScreen(
     servers: com.flames.flamecast.data.ServersState,
@@ -27,6 +22,8 @@ fun SettingsScreen(
     onTest: (ServerProfile) -> Unit,
     onSave: (List<ServerProfile>, Int) -> Unit,
     onClose: () -> Unit,
+    cacheSizeGb: Long,
+    onCacheSizeChange: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var editable by remember(servers) { mutableStateOf(servers.profiles.toList()) }
@@ -40,6 +37,7 @@ fun SettingsScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // ---------- Servers (TOP) ----------
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Servers", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             IconButton(onClick = {
@@ -107,11 +105,63 @@ fun SettingsScreen(
                  color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
+        // ---------- Playback cache size (BELOW) ----------
+        CacheSizeSetting(cacheSizeGb, onCacheSizeChange)
+
+        // ---------- Save / Close ----------
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { onSave(editable, active) }, enabled = editable.isNotEmpty()) {
                 Text("Save")
             }
             OutlinedButton(onClick = onClose) { Text("Close") }
+        }
+    }
+}
+
+/** Playback cache size row: icon, label, dropdown (1/2/5/10 GB). */
+@Composable
+private fun CacheSizeSetting(currentGb: Long, onChange: (Long) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            Icons.Filled.Storage,
+            contentDescription = "Storage",
+            tint = MaterialTheme.colorScheme.tertiary,
+        )
+        Column(Modifier.weight(1f)) {
+            Text("Offline playback cache", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Songs you play are stored here for offline replay. Applies on next app launch.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box {
+            TextButton(onClick = { expanded = true }) {
+                Text("$currentGb GB", color = MaterialTheme.colorScheme.primary)
+            }
+            DropdownMenu(expanded = expanded, ondismissRequest = { expanded = false }) {
+                CacheSizes.OPTIONS.forEach { gb ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "$gb GB",
+                                color = if (gb == currentGb) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
+                        onClick = {
+                            onChange(gb)
+                            expanded = false
+                        },
+                    )
+                }
+            }
         }
     }
 }
