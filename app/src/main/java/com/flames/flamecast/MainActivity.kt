@@ -1,12 +1,3 @@
-// MainActivity.kt — v0.6.5
-// v0.6.0: header deleted, Artists|Albums|Settings tabs
-// v0.6.1: fix — Settings tab onClick: statements on separate lines (was comma-separated, syntax error)
-// v0.6.2: LibraryScreen call updated — onSearch removed (search bar deleted)
-// v0.6.3: BackHandler — system back gesture closes sheet/album/artist before exit
-// v0.6.4: album detail takes precedence over artist page (album opened from artist page)
-// v0.6.5: rotation survives — nav state kept as savable IDs, objects resurrected from library state
-// v0.7.0: the app now has a cover-image disk cache. Once you've seen a cover online, it stays on the phone and shows up even when offline.
-
 package com.flames.flamecast
 
 import android.os.Bundle
@@ -238,6 +229,8 @@ class MainActivity : ComponentActivity(), ImageLoaderFactory {
                                                 selectedTab = 0
                                             },
                                             onClose = { selectedTab = 0 },
+                                            cacheSizeGb = appSettings.cacheSizeGb,
+                                            onCacheSizeChange = { gb -> appSettings.cacheSizeGb = gb },
                                         )
                                     }
                                 }
