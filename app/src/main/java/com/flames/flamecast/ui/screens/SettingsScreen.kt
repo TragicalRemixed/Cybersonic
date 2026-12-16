@@ -145,7 +145,7 @@ private fun CacheSizeSetting(currentGb: Long, onChange: (Long) -> Unit) {
             TextButton(onClick = { expanded = true }) {
                 Text("$currentGb GB", color = MaterialTheme.colorScheme.primary)
             }
-            DropdownMenu(expanded = expanded, ondismissRequest = { expanded = false }) {
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 CacheSizes.OPTIONS.forEach { gb ->
                     DropdownMenuItem(
                         text = {
