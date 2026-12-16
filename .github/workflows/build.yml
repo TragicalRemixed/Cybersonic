@@ -1,8 +1,0 @@
-# build.yml — DEPRECATED (v0.2.0)
-# Retired in favor of nightly.yml, which builds the same signed APK on every
-# push to main AND publishes it as a GitHub Release (what Obtainium needs).
-# Kept as a tombstone instead of deleted so the history/intent stays visible.
-# Safe to delete this file entirely once nightly.yml proves itself.
-#
-# Original behavior (still available in git history):
-#   push to main -> gradle assembleRelease -> upload APK as Actions artifact
