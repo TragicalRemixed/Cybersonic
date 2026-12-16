@@ -21,14 +21,13 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import com.flames.flamecast.data.AppSettings
+import com.flames.flamecast.data.CacheSizes
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Key used to smuggle the scrobble URL inside a MediaItem's request-metadata extras. */
 internal const val SCROBBLE_URL_KEY = "scrobble_url"
-
-/** Cache size: 2 GB. Roughly 250 average-quality songs. */
-private const val CACHE_SIZE_BYTES: Long = 2L * 1024 * 1024 * 1024
 
 /**
  * CACHE: audio flows through CacheDataSource — first play downloads from the server AND writes to disk simultaneously; replays come straight from disk with the network dead. Oldest-unplayed stuff gets tossed automatically when the 2 GB fills up.
