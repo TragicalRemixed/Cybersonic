@@ -1,0 +1,47 @@
+# .github/workflows/nightly.yml — v0.0.1
+# Nightly builds: on every push to main, build the signed APK and publish it
+# to a rolling GitHub Release tagged "nightly" — what Obtainium watches.
+# Keystore handling mirrors build.yml exactly (secrets: KEYSTORE_BASE64,
+# KEYSTORE_PASSWORD; alias hardcoded "flamecast" — keeping it consistent).
+name: Nightly Release
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone repo (SHA-256 capable)
+        run: |
+          git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_WORKSPACE"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/flamecast.jks
+      - name: Build signed release APK
+        env:
+          KEYSTORE_FILE: /tmp/flamecast.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: flamecast
+        run: gradle assembleRelease --no-daemon
+      - name: Publish nightly release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: Cybersonic Nightly
+          body: |
+            Automated nightly build from the latest push to main.
+            Install over previous versions — updates the app in place.
+          prerelease: true
+          files: app/build/outputs/apk/release/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

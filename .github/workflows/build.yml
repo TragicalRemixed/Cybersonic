@@ -1,38 +1,8 @@
-# .github/workflows/build.yml — v0.1.0
-# v0.0.5: drop gradlew wrapper
-# v0.1.0: FEATURE — signed release builds from repo Secrets (updates install over old versions)
-name: Build APK
-on:
-  push:
-    branches: [ main ]
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Clone repo (SHA-256 capable)
-        run: |
-          git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_WORKSPACE"
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.10.2
-      - name: Decode signing keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/flamecast.jks
-      - name: Build signed release APK
-        env:
-          KEYSTORE_FILE: /tmp/flamecast.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: flamecast
-        run: gradle assembleRelease --no-daemon
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: cybersonic-release-apk
-          path: app/build/outputs/apk/release/*.apk
+# build.yml — DEPRECATED (v0.2.0)
+# Retired in favor of nightly.yml, which builds the same signed APK on every
+# push to main AND publishes it as a GitHub Release (what Obtainium needs).
+# Kept as a tombstone instead of deleted so the history/intent stays visible.
+# Safe to delete this file entirely once nightly.yml proves itself.
+#
+# Original behavior (still available in git history):
+#   push to main -> gradle assembleRelease -> upload APK as Actions artifact

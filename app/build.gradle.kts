@@ -17,8 +17,8 @@ android {
         applicationId = "com.flames.flamecast"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 3) + 3
+        versionName = "0.2.0-r${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}"
     }
 
     signingConfigs {
