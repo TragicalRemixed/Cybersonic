@@ -11,6 +11,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # required to create/update the nightly GitHub Release
     steps:
       - name: Clone repo (SHA-256 capable)
         run: |
