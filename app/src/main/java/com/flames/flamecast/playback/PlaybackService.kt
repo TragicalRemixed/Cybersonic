@@ -52,9 +52,10 @@ class PlaybackService : MediaSessionService() {
     private fun cacheDataSourceFactory(): CacheDataSource.Factory {
         if (playbackCache == null) {
             val cacheDir = File(cacheDir, "playback_cache")
+            val sizeGb = AppSettings(this).cacheSizeGb
             playbackCache = SimpleCache(
                 cacheDir,
-                LeastRecentlyUsedCacheEvictor(CACHE_SIZE_BYTES),
+                LeastRecentlyUsedCacheEvictor(CacheSizes.gb(sizeGb)),
                 StandaloneDatabaseProvider(this),
             )
         }
@@ -66,7 +67,6 @@ class PlaybackService : MediaSessionService() {
                     DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true),
                 )
             )
-            // Network error? Play from cache if possible, never crash playback over caching.
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
