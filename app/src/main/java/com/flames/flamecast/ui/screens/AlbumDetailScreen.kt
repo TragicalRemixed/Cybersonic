@@ -173,7 +173,7 @@ private fun DownloadButtonRow(
     Box(
         modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(40.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             .cyberFrame(if (completed) teal else bracket, outline)

@@ -1,7 +1,8 @@
-# .github/workflows/nightly.yml — v0.0.1
-# Nightly builds: on every push to main, build the signed APK and publish it
-# to a rolling GitHub Release tagged "nightly" — what Obtainium watches.
-# Keystore handling mirrors build.yml exactly (secrets: KEYSTORE_BASE64,
+# .github/workflows/nightly.yml — v0.1.0
+# v0.0.1: rolling "nightly" tag — Obtainium never saw updates (same tag = same release identity to it)
+# v0.1.0: FIX — unique tag per build (nightly-r<N>). Obtainium detects genuinely new releases.
+#         Keeps the 3 most recent nightlies for rollback; older ones are pruned.
+# Keystore handling mirrors the original build.yml exactly (secrets: KEYSTORE_BASE64,
 # KEYSTORE_PASSWORD; alias hardcoded "flamecast" — keeping it consistent).
 name: Nightly Release
 on:
@@ -12,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # required to create/update the nightly GitHub Release
+      contents: write   # required to create GitHub Releases
     steps:
       - name: Clone repo (SHA-256 capable)
         run: |
@@ -35,19 +36,19 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: flamecast
         run: gradle assembleRelease --no-daemon
-      - name: Tear down previous nightly release
+      - name: Prune old nightlies (keep 3 newest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          # Delete yesterday's release AND tag so every build creates a
-          # FRESH release dated today — Obtainium sees it as genuinely new.
-          gh release delete nightly --cleanup-tag --yes
+          # Unique-tag system accumulates releases; keep a small rollback buffer.
+          gh release list --limit 20 | grep 'nightly-r' | tail -n +4 \
+            | awk '{print $1}' | xargs -r -n1 gh release delete --cleanup-tag --yes
       - name: Publish nightly release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nightly
-          name: Cybersonic Nightly
+          tag_name: nightly-r${{ github.run_number }}
+          name: Cybersonic Nightly r${{ github.run_number }}
           body: |
             Automated nightly build from the latest push to main.
             Install over previous versions — updates the app in place.
