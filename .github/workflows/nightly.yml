@@ -42,7 +42,7 @@ jobs:
         run: |
           # Delete yesterday's release AND tag so every build creates a
           # FRESH release dated today — Obtainium sees it as genuinely new.
-          gh release delete nightly --cleanup-tags --yes || true
+          gh release delete nightly --cleanup-tag --yes
       - name: Publish nightly release
         uses: softprops/action-gh-release@v2
         with:
