@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.database.StandaloneDatabaseProvider
+import java.util.concurrent.Executor
 
 /** State of one downloadable thing (an album, in practice). */
 data class DownloadState(
@@ -54,12 +55,18 @@ class DownloadTracker(context: Context) {
     // NOTE: 1.5.1 has NO DownloadManager.Builder — that's newer Media3.
     // Constructor signature here: (context, databaseProvider, cache,
     // upstreamDataSourceFactory, Runnable::mainThreadAction).
+    // THE EXECUTOR IS NOT OPTIONAL: it's the thread pool that actually
+    // RUNS the downloads. An empty lambda = tasks queued forever, never
+    // executed — hence "0/12 forever". (Google's own demo passes
+    // Executors.newSingleThreadExecutor() for single downloads; we use a
+    // small pool so parallel-album queuing stays responsive.)
     val downloadManager: DownloadManager = DownloadManager(
         appCtx,
         StandaloneDatabaseProvider(appCtx),
         PlaybackCache.get(appCtx),
         dataSourceFactory,
-    ) { /* main thread action handler, unused */ }
+        Executor { runnable -> Thread(runnable).start() },
+    )
 
     private val listeners = mutableListOf<DownloadListener>()
 

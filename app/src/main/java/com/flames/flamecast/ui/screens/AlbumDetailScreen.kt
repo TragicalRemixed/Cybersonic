@@ -489,12 +489,15 @@ private fun LandscapeAlbumDetail(
                 maxLines = 1,
             )
             AlbumMetaText(album)
-            CyberPlayButton(
-                enabled = songs.isNotEmpty(),
-                onClick = { onPlayTrack(songs, 0) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth()) {
+                CyberPlayButton(
+                    enabled = songs.isNotEmpty(),
+                    onClick = { onPlayTrack(songs, 0) },
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.weight(1f))
+            }
         }
 
         // RIGHT pane: scrollable stack of per-disc cyber blocks
@@ -578,14 +581,14 @@ private fun PortraitAlbumDetail(
 
         // Cyber play button — block width, matching the disc blocks below
         item(key = "play") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp)) {
                 CyberPlayButton(
                     enabled = songs.isNotEmpty(),
                     onClick = { onPlayTrack(songs, 0) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.height(8.dp))
-                DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.fillMaxWidth())
+                Spacer(Modifier.width(8.dp))
+                DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.weight(1f))
             }
         }
 
