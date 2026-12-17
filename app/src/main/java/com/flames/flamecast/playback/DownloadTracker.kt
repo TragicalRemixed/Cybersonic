@@ -103,13 +103,19 @@ class DownloadTracker(context: Context) {
     fun currentStates(): List<DownloadState> {
         val active = downloadManager.currentDownloads
         val byAlbum = active.groupBy { it.request.data.toString(Charsets.UTF_8).substringBefore('|') }
+        // downloadIndex.getDownloads() is a ListenableFuture — take its done value.
+        // We're on the download thread (never main), so blocking .get() is safe.
+        val allDownloads: List<Download> = try {
+            downloadManager.downloadIndex.getDownloads().get()
+        } catch (_: Exception) {
+            emptyList()   // index hiccup: degrade to active-only counts
+        }
         return byAlbum.map { (albumId, dls) ->
             // Completed tracks for this album live in the index, not in currentDownloads.
-            val completed = downloadManager.downloadIndex.getDownloads()
-                .asSequence()
-                .filter { it.state == Download.STATE_COMPLETED }
-                .filter { it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId }
-                .count()
+            val completed = allDownloads.count {
+                it.state == Download.STATE_COMPLETED &&
+                    it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId
+            }
             DownloadState(
                 id = albumId,
                 tracksQueued = dls.size + completed,
