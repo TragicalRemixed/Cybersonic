@@ -103,12 +103,13 @@ class DownloadTracker(context: Context) {
     fun currentStates(): List<DownloadState> {
         val active = downloadManager.currentDownloads
         val byAlbum = active.groupBy { it.request.data.toString(Charsets.UTF_8).substringBefore('|') }
-        // downloadIndex.getDownloads(states) returns a DownloadCursor we iterate
-        // and MUST close. Filtering on STATE_COMPLETED gives the finished tracks.
+        // NOTE (media3 1.5.1): getDownloads takes ONE @Download.State Int
+        // (the IntArray filter overload arrived in later versions). Filter
+        // for completed only, then we get finished tracks per album.
         val completedByAlbum = mutableMapOf<String, Int>()
         try {
             downloadManager.downloadIndex
-                .getDownloads(intArrayOf(Download.STATE_COMPLETED))
+                .getDownloads(Download.STATE_COMPLETED)
                 .use { cursor ->
                     while (cursor.moveToNext()) {
                         val albumId = cursor.download.request.data
