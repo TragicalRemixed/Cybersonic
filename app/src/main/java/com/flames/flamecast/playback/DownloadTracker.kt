@@ -20,6 +20,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.database.StandaloneDatabaseProvider
 
 /** State of one downloadable thing (an album, in practice). */
 data class DownloadState(
@@ -50,17 +51,22 @@ class DownloadTracker(context: Context) {
         .setCacheKeyFactory { dataSpec -> dataSpec.key ?: dataSpec.uri.toString() }
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
-    val downloadManager: DownloadManager = DownloadManager.Builder(appCtx)
-        .setCache(PlaybackCache.get(appCtx))
-        .setDataSourceFactory(dataSourceFactory)
-        .build()
+    // NOTE: 1.5.1 has NO DownloadManager.Builder — that's newer Media3.
+    // Constructor signature here: (context, databaseProvider, cache,
+    // upstreamDataSourceFactory, Runnable::mainThreadAction).
+    val downloadManager: DownloadManager = DownloadManager(
+        appCtx,
+        StandaloneDatabaseProvider(appCtx),
+        PlaybackCache.get(appCtx),
+        dataSourceFactory,
+    ) { /* main thread action handler, unused */ }
 
     private val listeners = mutableListOf<DownloadListener>()
 
     init {
         downloadManager.addListener(object : DownloadManager.Listener {
             override fun onDownloadChanged(
-                manager: DownloadManager, download: Download, progressDelta: Int
+                manager: DownloadManager, download: Download, finalException: Exception?
             ) { notifyListeners() }
 
             override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
