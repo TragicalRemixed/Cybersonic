@@ -35,6 +35,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: flamecast
         run: gradle assembleRelease --no-daemon
+      - name: Tear down previous nightly release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Delete yesterday's release AND tag so every build creates a
+          # FRESH release dated today — Obtainium sees it as genuinely new.
+          gh release delete nightly --cleanup-tags --yes || true
       - name: Publish nightly release
         uses: softprops/action-gh-release@v2
         with:
