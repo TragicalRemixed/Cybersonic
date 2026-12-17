@@ -96,15 +96,24 @@ class DownloadTracker(context: Context) {
         listeners.forEach { it.onDownloadsChanged(states) }
     }
 
-    /** Snapshot of all downloads, grouped by album (parsed from request data key). */
+    /** Snapshot of all downloads, grouped by album (parsed from request data key).
+     *  NOTE: currentDownloads only holds ACTIVE/queued downloads — completed
+     *  ones are looked up via downloadIndex so the counter climbs 0→N
+     *  the way humans expect progress to read. */
     fun currentStates(): List<DownloadState> {
-        val downloads = downloadManager.currentDownloads
-        val byAlbum = downloads.groupBy { it.request.data.toString(Charsets.UTF_8).substringBefore('|') }
+        val active = downloadManager.currentDownloads
+        val byAlbum = active.groupBy { it.request.data.toString(Charsets.UTF_8).substringBefore('|') }
         return byAlbum.map { (albumId, dls) ->
+            // Completed tracks for this album live in the index, not in currentDownloads.
+            val completed = downloadManager.downloadIndex.getDownloads()
+                .asSequence()
+                .filter { it.state == Download.STATE_COMPLETED }
+                .filter { it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId }
+                .count()
             DownloadState(
                 id = albumId,
-                tracksQueued = dls.size,
-                tracksDownloaded = dls.count { it.state == Download.STATE_COMPLETED },
+                tracksQueued = dls.size + completed,
+                tracksDownloaded = completed,
                 state = dls.maxOf { it.state },
             )
         }

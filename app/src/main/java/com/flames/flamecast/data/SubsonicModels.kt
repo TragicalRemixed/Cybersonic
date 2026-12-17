@@ -130,5 +130,6 @@ data class Song(
     val coverArt: String? = null,
     val duration: Int = 0,
     val playCount: Long? = null,
+    val userRating: Int? = null,     // OpenSubsonic: 0-5 stars, from the user's ratings
     val contentType: String? = null,
 )

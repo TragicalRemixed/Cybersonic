@@ -662,9 +662,10 @@ private fun TrackRow(
         Modifier
             .fillMaxWidth()
             .clickable { onPlayTrack(songs, startIndex) }
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 1) Track number — zero-padded (01, 02 … 10)
         if (isPlaying) {
             Icon(
                 Icons.Filled.GraphicEq, "Playing",
@@ -673,22 +674,52 @@ private fun TrackRow(
             )
         } else {
             Text(
-                "${song.track ?: "·"}",
+                song.track?.let { "%02d".format(it) } ?: "·",
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.width(32.dp),
             )
         }
-        Column(Modifier.weight(1f)) {
-            Text(
-                song.title,
-                fontSize = 16.sp,
-                color = if (isPlaying) MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.onSurface,
-            )
+
+        // 2) Track name — flexible, truncates with ellipsis
+        Text(
+            song.title,
+            fontSize = 16.sp,
+            color = if (isPlaying) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
+
+        // 3) Star rating (e.g. 4★) — only when the user has rated the track
+        song.userRating?.takeIf { it > 0 }?.let { rating ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${rating}★",
+                    fontFamily = CyberMono,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(10.dp))
+            }
         }
+
+        // 4) Play count (e.g. 40×) — only when played at least once
+        song.playCount?.takeIf { it > 0 }?.let { plays ->
+            Text(
+                "${plays}×",
+                fontFamily = CyberMono,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(10.dp))
+        }
+
+        // 5) Duration — fixed width so the right edge stays aligned
         Text(
             formatSeconds(song.duration),
+            fontFamily = CyberMono,
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

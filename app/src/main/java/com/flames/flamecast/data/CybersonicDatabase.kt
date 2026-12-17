@@ -57,6 +57,8 @@ data class SongEntity(
     val year: Int? = null,
     val coverArt: String? = null,
     val duration: Int = 0,
+    val playCount: Long? = null,
+    val userRating: Int? = null,
     val contentType: String? = null,
 )
 
@@ -123,7 +125,7 @@ interface LibraryDao {
 
 @Database(
     entities = [ArtistEntity::class, AlbumEntity::class, SongEntity::class, ArtistBioEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class CybersonicDatabase : RoomDatabase() {
@@ -218,6 +220,8 @@ fun Song.toEntity(serverKey: String, albumId: String) = SongEntity(
     year = year,
     coverArt = coverArt,
     duration = duration,
+    playCount = playCount,
+    userRating = userRating,
     contentType = contentType,
 )
 
@@ -231,5 +235,7 @@ fun SongEntity.toModel() = Song(
     year = year,
     coverArt = coverArt,
     duration = duration,
+    playCount = playCount,
+    userRating = userRating,
     contentType = contentType,
 )
