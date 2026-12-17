@@ -1,4 +1,8 @@
-// DownloadTracker.kt — v0.0.1
+// DownloadTracker.kt — v0.0.2
+// v0.0.1: initial
+// v0.0.2: FIX — offline classes import from androidx.media3.exoplayer.offline
+//         (NOT androidx.media3.offline — that package doesn't exist; the
+//         classes ship inside plain media3-exoplayer).
 // Owns the Media3 DownloadManager: queues album downloads, tracks state,
 // reports to listeners (the UI subscribes). Downloads land in the SHARED
 // PlaybackCache, pinned — immune to LRU eviction, playable offline forever.
@@ -13,8 +17,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.offline.DownloadManager
-import androidx.media3.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadManager
+import androidx.media3.exoplayer.offline.DownloadRequest
 
 /** State of one downloadable thing (an album, in practice). */
 data class DownloadState(
@@ -55,10 +60,10 @@ class DownloadTracker(context: Context) {
     init {
         downloadManager.addListener(object : DownloadManager.Listener {
             override fun onDownloadChanged(
-                manager: DownloadManager, download: androidx.media3.offline.Download, progressDelta: Int
+                manager: DownloadManager, download: Download, progressDelta: Int
             ) { notifyListeners() }
 
-            override fun onDownloadRemoved(manager: DownloadManager, download: androidx.media3.offline.Download) {
+            override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
                 notifyListeners()
             }
         })
@@ -86,7 +91,7 @@ class DownloadTracker(context: Context) {
             DownloadState(
                 id = albumId,
                 tracksQueued = dls.size,
-                tracksDownloaded = dls.count { it.state == androidx.media3.offline.Download.STATE_COMPLETED },
+                tracksDownloaded = dls.count { it.state == Download.STATE_COMPLETED },
                 state = dls.maxOf { it.state },
             )
         }
@@ -116,13 +121,13 @@ class DownloadTracker(context: Context) {
     fun isAlbumDownloaded(albumId: String): Boolean {
         val dls = downloadManager.currentDownloads
             .filter { it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId }
-        return dls.isNotEmpty() && dls.all { it.state == androidx.media3.offline.Download.STATE_COMPLETED }
+        return dls.isNotEmpty() && dls.all { it.state == Download.STATE_COMPLETED }
     }
 
     /** Partially downloaded (some tracks done, some not)? For UI state hints. */
     fun isAlbumDownloading(albumId: String): Boolean {
         val dls = downloadManager.currentDownloads
             .filter { it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId }
-        return dls.any { it.state == androidx.media3.offline.Download.STATE_DOWNLOADING }
+        return dls.any { it.state == Download.STATE_DOWNLOADING }
     }
 }
