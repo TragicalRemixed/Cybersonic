@@ -63,7 +63,7 @@ class PlaybackService : MediaSessionService() {
             )
             // Crucial: KEY matches DownloadTracker's customCacheKey (= mediaId)
             // so downloaded tracks are HITS during playback, not re-downloads.
-            .setCacheKeyFactory { dataSpec -> dataSpec.customCacheKey ?: dataSpec.uri.toString() }
+            .setCacheKeyFactory { dataSpec -> dataSpec.key ?: dataSpec.uri.toString() }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
     private val listener = object : Player.Listener {

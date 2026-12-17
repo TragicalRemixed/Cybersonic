@@ -63,6 +63,7 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.media3.ui)
     implementation(libs.media3.datasource)
+    implementation(libs.media3.exoplayer.offline)
 
     // Networking
     implementation(libs.retrofit)

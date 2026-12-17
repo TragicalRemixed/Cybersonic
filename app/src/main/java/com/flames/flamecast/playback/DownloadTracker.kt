@@ -15,7 +15,6 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.offline.DownloadManager
 import androidx.media3.offline.DownloadRequest
-import androidx.media3.offline.DownloadService
 
 /** State of one downloadable thing (an album, in practice). */
 data class DownloadState(
