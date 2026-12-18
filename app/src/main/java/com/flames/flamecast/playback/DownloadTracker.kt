@@ -99,7 +99,9 @@ class DownloadTracker(context: Context) {
     /** Snapshot of all downloads, grouped by album (parsed from request data key).
      *  NOTE: currentDownloads only holds ACTIVE/queued downloads — completed
      *  ones are looked up via downloadIndex so the counter climbs 0→N
-     *  the way humans expect progress to read. */
+     *  the way humans expect progress to read. Fully-completed albums are
+     *  reported too (even with zero active downloads) so the button flips
+     *  to IN VAULT instead of reverting to the undownloaded state. */
     fun currentStates(): List<DownloadState> {
         val active = downloadManager.currentDownloads
         val byAlbum = active.groupBy { it.request.data.toString(Charsets.UTF_8).substringBefore('|') }
@@ -120,13 +122,17 @@ class DownloadTracker(context: Context) {
         } catch (_: Exception) {
             // Index hiccup: degrade to active-only counts.
         }
-        return byAlbum.map { (albumId, dls) ->
+        // Union: active albums + albums that exist only as completed rows
+        // (their downloads left currentDownloads when they finished).
+        val albumIds = (byAlbum.keys + completedByAlbum.keys).toSet()
+        return albumIds.map { albumId ->
+            val dls = byAlbum[albumId].orEmpty()
             val completed = completedByAlbum[albumId] ?: 0
             DownloadState(
                 id = albumId,
                 tracksQueued = dls.size + completed,
                 tracksDownloaded = completed,
-                state = dls.maxOf { it.state },
+                state = dls.maxOfOrNull { it.state } ?: Download.STATE_COMPLETED,
             )
         }
     }

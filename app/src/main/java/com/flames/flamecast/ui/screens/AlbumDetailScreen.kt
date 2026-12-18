@@ -451,7 +451,7 @@ private fun LandscapeAlbumDetail(
     onPlayTrack: (songs: List<Song>, startIndex: Int) -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
-        // LEFT pane: cover, title, artist, meta, play button
+        // LEFT pane: cover, title, artist, meta
         Column(
             Modifier
                 .weight(0.38f)
@@ -489,7 +489,17 @@ private fun LandscapeAlbumDetail(
                 maxLines = 1,
             )
             AlbumMetaText(album)
-            Row(Modifier.fillMaxWidth()) {
+        }
+
+        // RIGHT pane: action row (PLAY | VAULT) above the disc blocks
+        Column(
+            Modifier
+                .weight(0.62f)
+                .fillMaxHeight()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
                 CyberPlayButton(
                     enabled = songs.isNotEmpty(),
                     onClick = { onPlayTrack(songs, 0) },
@@ -498,18 +508,16 @@ private fun LandscapeAlbumDetail(
                 Spacer(Modifier.width(8.dp))
                 DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.weight(1f))
             }
-        }
-
-        // RIGHT pane: scrollable stack of per-disc cyber blocks
-        LazyColumn(
-            Modifier
-                .weight(0.62f)
-                .fillMaxHeight()
-        ) {
-            item(key = "disc_blocks") {
-                DiscBlocks(album, songs, isLoading, playingSongId, onPlayTrack)
+            LazyColumn(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                item(key = "disc_blocks") {
+                    DiscBlocks(album, songs, isLoading, playingSongId, onPlayTrack)
+                }
+                item(key = "footer") { Spacer(Modifier.height(24.dp)) }
             }
-            item(key = "footer") { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
