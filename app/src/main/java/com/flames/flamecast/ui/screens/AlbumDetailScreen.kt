@@ -24,11 +24,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.RemoveCircleOutline
-import androidx.compose.material.icons.filled.Downloading
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
@@ -148,12 +146,14 @@ private fun CyberPlayButton(
     }
 }
 
-// ---------- Cyber download row (the VAULT toggle) ----------
+// ---------- Cyber download toggle (the VAULT button) ----------
 
 /**
- * Album download toggle, styled like the PLAY button (bracket frame, mono).
- * States: no download → "VAULT ⬇" (download); downloading → progress x/y;
- * fully downloaded → "IN VAULT" with a remove option on tap.
+ * Album download toggle, framed like the PLAY button (bracket frame, mono).
+ * Square, 40dp.
+ *   States: online-only   → cloud glyph (tap to download)
+ *           downloading   → progress counter "3/12" (tap disabled)
+ *           downloaded    → floppy disk glyph (tap to remove from vault)
  */
 @Composable
 private fun DownloadButtonRow(
@@ -172,44 +172,37 @@ private fun DownloadButtonRow(
 
     Box(
         modifier
-            .fillMaxWidth()
-            .height(40.dp)
+            .size(40.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             .cyberFrame(if (completed) teal else bracket, outline)
             .clickable(enabled = !downloading) {
                 if (completed) onRemoveDownload() else onDownload()
-            }
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            when {
-                completed -> {
-                    Icon(Icons.Filled.DownloadDone, contentDescription = "Downloaded",
-                         tint = teal, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("IN VAULT", fontFamily = CyberMono, fontSize = 12.sp,
-                         fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = teal)
-                }
-                downloading -> {
-                    Icon(Icons.Filled.Downloading, contentDescription = "Downloading",
-                         tint = bracket, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "VAULT ${downloadState.tracksDownloaded}/${downloadState.tracksQueued}",
-                        fontFamily = CyberMono, fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = bracket,
-                    )
-                }
-                else -> {
-                    Icon(Icons.Filled.Download, contentDescription = "Download",
-                         tint = bracket, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("VAULT ⬇", fontFamily = CyberMono, fontSize = 12.sp,
-                         fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
-                         color = MaterialTheme.colorScheme.onSurface)
-                }
+        when {
+            completed -> {
+                Icon(
+                    Icons.Filled.Save, contentDescription = "In vault — tap to remove",
+                    tint = teal, modifier = Modifier.size(20.dp),
+                )
+            }
+            downloading -> {
+                Text(
+                    "${downloadState.tracksDownloaded}/${downloadState.tracksQueued}",
+                    fontFamily = CyberMono,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = bracket,
+                    maxLines = 1,
+                )
+            }
+            else -> {
+                Icon(
+                    Icons.Filled.CloudDownload, contentDescription = "Download to vault",
+                    tint = bracket, modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -506,7 +499,7 @@ private fun LandscapeAlbumDetail(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
-                DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.weight(1f))
+                DownloadButtonRow(downloadState, onDownload, onRemoveDownload)
             }
             LazyColumn(
                 Modifier
@@ -596,7 +589,7 @@ private fun PortraitAlbumDetail(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
-                DownloadButtonRow(downloadState, onDownload, onRemoveDownload, Modifier.weight(1f))
+                DownloadButtonRow(downloadState, onDownload, onRemoveDownload)
             }
         }
 

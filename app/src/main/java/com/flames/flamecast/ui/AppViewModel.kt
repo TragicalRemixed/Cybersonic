@@ -350,10 +350,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun playQueue(songs: List<Song>, startIndex: Int = 0) {
         val profile = _ui.value.servers.active ?: return
         coverMap.clear()
+        // Prefer the ALBUM-level cover id for every song's cover: that's the URL
+        // the album page renders (so what Coil has cached and prefetched at vault
+        // time). Fall back to the song's own coverArt if the album id is unknown.
+        val albumCoverByAlbum = _ui.value.albums.associate { it.id to it.coverArt }
         songs.forEach { song ->
-            song.coverArt?.let { art ->
-                servers.coverUrl(profile, art)?.let { coverMap[song.id] = it }
-            }
+            val albumArt = albumCoverByAlbum[song.parent ?: ""]  // Song.parent = album id on Navidrome
+            val art = albumArt ?: song.coverArt
+            art?.let { a -> servers.coverUrl(profile, a)?.let { coverMap[song.id] = it } }
         }
         val items = songs.map { songToMediaItem(servers.streamUrl(profile, it.id), servers.scrobbleUrl(profile, it.id), it) }
         controller?.run {
@@ -374,6 +378,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (songs.isEmpty()) return
         val items = songs.map { songToMediaItem(servers.streamUrl(profile, it.id), servers.scrobbleUrl(profile, it.id), it) }
         downloads.downloadAlbum(albumId, items)
+
+        // VAULT = tracks + cover. Prefetch the album cover into Coil's disk cache
+        // now (while we likely still have network), so it renders offline later.
+        // Without this, the cover is only cached if the user happened to view it.
+        val album = _ui.value.albums.firstOrNull { it.id == albumId }
+        val coverUrls = buildList {
+            album?.coverArt?.let { servers.coverUrl(profile, it) }?.let { add(it) }
+            songs.mapNotNull { s -> s.coverArt?.let { servers.coverUrl(profile, it) } }.let { addAll(it) }
+        }.distinct()
+        if (coverUrls.isNotEmpty()) {
+            val ctx = getApplication<Application>()
+            coverUrls.forEach { url ->
+                coil.request.ImageRequest.Builder(ctx)
+                    .data(url)
+                    .build()
+                    .let { req -> coil.Coil.imageLoader(ctx).enqueue(req) }
+            }
+        }
     }
 
     /** Remove an album's downloads (free the vault space). */
