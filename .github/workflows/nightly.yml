@@ -42,8 +42,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           # Unique-tag system accumulates releases; keep a small rollback buffer.
-          gh release list --limit 20 | grep 'nightly-r' | tail -n +4 \
-            | awk '{print $1}' | xargs -r -n1 gh release delete --cleanup-tag --yes
+          # Use --json for unambiguous field access (tab-separated parsing of
+          # titles with spaces bit us: gh release delete got a borked tag name).
+          gh release list --limit 50 --json tagName --jq '.[].tagName' \
+            | grep '^nightly-r' | tail -n +4 \
+            | while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
       - name: Publish nightly release
         uses: softprops/action-gh-release@v2
         with:
