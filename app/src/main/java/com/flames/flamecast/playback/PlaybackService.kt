@@ -171,9 +171,11 @@ class PlaybackService : MediaSessionService() {
             if (!ok) {
                 // Offline or server hiccup — queue it for later.
                 try {
-                    CybersonicDatabase.get(applicationContext)
-                        .libraryDao()
-                        .enqueueScrobble(ScrobbleQueueEntity(url = url))
+                    kotlinx.coroutines.runBlocking {
+                        CybersonicDatabase.get(applicationContext)
+                            .libraryDao()
+                            .enqueueScrobble(ScrobbleQueueEntity(url = url))
+                    }
                 } catch (_: Exception) {
                     // Even the queue failed (DB closed?): drop, never crash playback.
                 }
