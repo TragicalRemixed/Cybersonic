@@ -91,6 +91,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch { buildController() }
 
+        // Flush any scrobbles queued while offline (best-effort, background thread).
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.flames.flamecast.playback.ScrobbleFlusher.flush(getApplication())
+        }
+
         // Subscribe to download progress -> UiState.downloads
         downloads.addListener { states ->
             _ui.value = _ui.value.copy(downloads = states.associateBy { it.id })
@@ -232,6 +237,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 dao.clearAlbums(sk)
                 dao.saveArtists(artists.map { it.toEntity(sk) })
                 dao.saveAlbums(all.map { it.toEntity(sk) })
+            }
+
+            // Server's reachable again — flush any scrobbles queued while offline.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.flames.flamecast.playback.ScrobbleFlusher.flush(getApplication())
             }
 
         } catch (e: Exception) {

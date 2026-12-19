@@ -72,6 +72,14 @@ data class ArtistBioEntity(
     val musicBrainzId: String? = null,
 )
 
+/** A scrobble that couldn't reach the server (offline play). Flushed on reconnect. */
+@Entity(tableName = "scrobble_queue")
+data class ScrobbleQueueEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val url: String,               // full authenticated scrobble URL
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
 // ---------- The librarian (functions to read/write the notebook) ----------
 
 @Dao
@@ -119,13 +127,26 @@ interface LibraryDao {
 
     @Query("SELECT * FROM artist_bios WHERE serverKey = :serverKey AND artistId = :artistId LIMIT 1")
     suspend fun loadBio(serverKey: String, artistId: String): ArtistBioEntity?
+
+    // Scrobble queue (offline plays awaiting delivery)
+    @Insert
+    suspend fun enqueueScrobble(scrobble: ScrobbleQueueEntity)
+
+    @Query("SELECT * FROM scrobble_queue ORDER BY createdAt")
+    suspend fun loadScrobbles(): List<ScrobbleQueueEntity>
+
+    @Query("DELETE FROM scrobble_queue WHERE id = :id")
+    suspend fun deleteScrobble(id: Long)
+
+    @Query("SELECT COUNT(*) FROM scrobble_queue")
+    suspend fun countScrobbles(): Int
 }
 
 // ---------- The database itself (one single copy for the whole app) ----------
 
 @Database(
-    entities = [ArtistEntity::class, AlbumEntity::class, SongEntity::class, ArtistBioEntity::class],
-    version = 3,
+    entities = [ArtistEntity::class, AlbumEntity::class, SongEntity::class, ArtistBioEntity::class, ScrobbleQueueEntity::class],
+    version = 4,
     exportSchema = false,
 )
 abstract class CybersonicDatabase : RoomDatabase() {

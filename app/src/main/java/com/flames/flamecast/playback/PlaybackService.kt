@@ -24,12 +24,51 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.flames.flamecast.data.CybersonicDatabase
+import com.flames.flamecast.data.ScrobbleQueueEntity
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /** Key used to smuggle the scrobble URL inside a MediaItem's request-metadata extras. */
 internal const val SCROBBLE_URL_KEY = "scrobble_url"
+
+/**
+ * Flush the offline scrobble queue: try each queued URL, delete rows that
+ * succeed. Returns the number of scrobbles delivered. Safe to call anytime —
+ * on a background thread, from anywhere (app start, after a successful
+ * library refresh, when the user comes back online).
+ */
+object ScrobbleFlusher {
+    private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).build()
+
+    /** Blocking; call from a coroutine/thread. Stops at the first failure (still offline). */
+    fun flush(context: android.content.Context): Int {
+        val dao = CybersonicDatabase.get(context).libraryDao()
+        var delivered = 0
+        try {
+            // DB access from a plain thread: use runBlocking-free approach via
+            // the Room DAO's suspend functions is not possible here, so we
+            // query synchronously through a tiny dedicated approach: the DAO
+            // methods are suspend — bridge with kotlinx-coroutines runBlocking.
+            val pending = kotlinx.coroutines.runBlocking { dao.loadScrobbles() }
+            for (row in pending) {
+                val ok = try {
+                    http.newCall(Request.Builder().url(row.url).build())
+                        .execute().use { it.isSuccessful }
+                } catch (_: Exception) {
+                    false
+                }
+                if (!ok) break      // still offline — leave the rest queued
+                kotlinx.coroutines.runBlocking { dao.deleteScrobble(row.id) }
+                delivered++
+            }
+        } catch (_: Exception) {
+            // DB hiccup or bad URL — bail, queue stays intact
+        }
+        return delivered
+    }
+}
 
 /**
  * Scrobbling: whoever builds the queue stuffs a scrobble URL into each item.
@@ -119,14 +158,25 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
-    /** Fire-and-forget scrobble GET on a background thread. Failures are swallowed:
-     *  a missed play-count is never worth interrupting playback over. */
+    /** Fire-and-forget scrobble GET on a background thread. On success: done.
+     *  On failure (offline / server down): park it in the Room scrobble queue
+     *  so it can be flushed when the network returns — offline plays still count. */
     private fun fireScrobble(url: String) {
         Thread {
-            try {
-                http.newCall(Request.Builder().url(url).build()).execute().use { /* consumed */ }
+            val ok = try {
+                http.newCall(Request.Builder().url(url).build()).execute().use { it.isSuccessful }
             } catch (_: Exception) {
-                // Offline / server down — drop this scrobble, move on.
+                false
+            }
+            if (!ok) {
+                // Offline or server hiccup — queue it for later.
+                try {
+                    CybersonicDatabase.get(applicationContext)
+                        .libraryDao()
+                        .enqueueScrobble(ScrobbleQueueEntity(url = url))
+                } catch (_: Exception) {
+                    // Even the queue failed (DB closed?): drop, never crash playback.
+                }
             }
         }.start()
     }
