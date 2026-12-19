@@ -51,7 +51,12 @@ class PlaybackService : MediaSessionService() {
     /** Cache-backed DataSource factory ExoPlayer reads through.
      *  Uses the SHARED PlaybackCache singleton — same vault DownloadTracker
      *  writes downloads into. Unified cache keys (mediaId) mean a downloaded
-     *  track is a playback HIT, never re-downloaded. */
+     *  track is a playback HIT, never re-downloaded.
+     *
+     *  KEY CONTRACT: downloads are stored under customCacheKey = song.id
+     *  (see DownloadTracker.downloadAlbum). The playback path MUST look up
+     *  under the same key, or the vault is invisible offline. MediaItem.mediaId
+     *  == song.id (set in songToMediaItem), so we key off that. */
     private fun cacheDataSourceFactory(): CacheDataSource.Factory =
         CacheDataSource.Factory()
             .setCache(PlaybackCache.get(this))
@@ -61,8 +66,10 @@ class PlaybackService : MediaSessionService() {
                     DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true),
                 )
             )
-            // Crucial: KEY matches DownloadTracker's customCacheKey (= mediaId)
-            // so downloaded tracks are HITS during playback, not re-downloads.
+            // KEY CONTRACT: downloads are stored under customCacheKey = song.id
+            // (DownloadTracker.downloadAlbum). songToMediaItem() sets the same
+            // customCacheKey on every MediaItem, so dataSpec.key arrives here
+            // matching the vault — downloaded tracks are playback HITS.
             .setCacheKeyFactory { dataSpec -> dataSpec.key ?: dataSpec.uri.toString() }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
@@ -144,12 +151,16 @@ class PlaybackService : MediaSessionService() {
 }
 
 /** Helper to build a playable MediaItem from a Subsonic Song.
- *  Carries the authenticated scrobble URL inside request-metadata extras. */
+ *  Carries the authenticated scrobble URL inside request-metadata extras.
+ *  CUSTOM CACHE KEY = song.id: DownloadTracker stores vaulted tracks under
+ *  customCacheKey = song.id; this makes playback look up the SAME key, so a
+ *  downloaded track is a cache HIT with no network needed. */
 @OptIn(UnstableApi::class)
 fun songToMediaItem(streamUrl: String, scrobbleUrl: String?, song: com.flames.flamecast.data.Song): MediaItem =
     MediaItem.Builder()
         .setUri(streamUrl)
         .setMediaId(song.id)
+        .setCustomCacheKey(song.id)
         .setRequestMetadata(
             MediaItem.RequestMetadata.Builder()
                 .setExtras(
