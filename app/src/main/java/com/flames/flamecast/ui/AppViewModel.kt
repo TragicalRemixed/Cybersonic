@@ -11,6 +11,7 @@ import androidx.media3.session.SessionToken
 import com.flames.flamecast.data.*
 import com.flames.flamecast.playback.DownloadState
 import com.flames.flamecast.playback.DownloadTracker
+import com.flames.flamecast.playback.VaultStats
 import com.flames.flamecast.playback.songToMediaItem
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,8 @@ data class UiState(
     val artistPageLoading: Boolean = false,
     // Downloads: albumId -> state (tracks downloaded / queued / overall)
     val downloads: Map<String, DownloadState> = emptyMap(),
+    // Permanent download totals for the settings row (albums + bytes)
+    val vaultStats: VaultStats = VaultStats(albums = 0, bytes = 0L),
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -99,6 +102,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Subscribe to download progress -> UiState.downloads
         downloads.addListener { states ->
             _ui.value = _ui.value.copy(downloads = states.associateBy { it.id })
+            // Also refresh the vault totals for the settings row (album count + bytes).
+            _ui.value = _ui.value.copy(vaultStats = downloads.vaultStats())
         }
     }
 

@@ -24,6 +24,7 @@ fun SettingsScreen(
     onClose: () -> Unit,
     cacheSizeGb: Long,
     onCacheSizeChange: (Long) -> Unit,
+    vaultStats: com.flames.flamecast.playback.VaultStats,
     modifier: Modifier = Modifier,
 ) {
     var editable by remember(servers) { mutableStateOf(servers.profiles.toList()) }
@@ -108,6 +109,9 @@ fun SettingsScreen(
         // ---------- Playback cache size (BELOW) ----------
         CacheSizeSetting(cacheSizeGb, onCacheSizeChange)
 
+        // ---------- Vault (permanent downloads) — info only ----------
+        VaultStatsRow(vaultStats)
+
         // ---------- Save / Close ----------
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { onSave(editable, active) }, enabled = editable.isNotEmpty()) {
@@ -115,6 +119,37 @@ fun SettingsScreen(
             }
             OutlinedButton(onClick = onClose) { Text("Close") }
         }
+    }
+}
+
+/** Vault totals row: informational twin of the cache size row.
+ *  Icon + label on the left, "N albums / X GB" value on the right — tappable-looking
+ *  text but NOT interactive (it's a readout, not a setting). */
+@Composable
+private fun VaultStatsRow(stats: com.flames.flamecast.playback.VaultStats) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            Icons.Filled.Storage,
+            contentDescription = "Vault",
+            tint = MaterialTheme.colorScheme.tertiary,
+        )
+        Column(Modifier.weight(1f)) {
+            Text("Vaulted downloads", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Permanent downloads kept on this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            "${stats.albums} album" + (if (stats.albums == 1) "" else "s") + " / " + stats.sizeLabel(),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 

@@ -170,4 +170,56 @@ class DownloadTracker(context: Context) {
             .filter { it.request.data.toString(Charsets.UTF_8).substringBefore('|') == albumId }
         return dls.any { it.state == Download.STATE_DOWNLOADING }
     }
+
+    /**
+     * Settings telemetry: how many albums are vaulted and how many bytes they
+     * occupy on disk. Sized from the cache's own content metadata per key —
+     * the same bytes the SimpleCache actually holds (no estimating).
+     */
+    fun vaultStats(): VaultStats {
+        val completed = mutableListOf<Download>()
+        try {
+            downloadManager.downloadIndex
+                .getDownloads(Download.STATE_COMPLETED)
+                .use { cursor ->
+                    while (cursor.moveToNext()) completed.add(cursor.download)
+                }
+        } catch (_: Exception) {
+            // Index hiccup: report an honest zero rather than lying.
+            return VaultStats(albums = 0, bytes = 0L)
+        }
+
+        val albums = completed
+            .map { it.request.data.toString(Charsets.UTF_8).substringBefore('|') }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+        var bytes = 0L
+        val cache = PlaybackCache.get(appCtx)
+        completed.forEach { download ->
+            val key = download.request.customCacheKey ?: download.request.uri.toString()
+            runCatching {
+                cache.getContentMetadata(key)?.let { bytes += it.totalLength }
+            }
+        }
+
+        return VaultStats(albums = albums.size, bytes = bytes)
+    }
+}
+
+/** Snapshot for the settings row: N albums, X bytes on disk. */
+data class VaultStats(
+    val albums: Int,
+    val bytes: Long,
+) {
+    /** "1.2 GB", "480 MB" — human-readable, one decimal for GB. */
+    fun sizeLabel(): String {
+        val gb = bytes / (1024.0 * 1024.0 * 1024.0)
+        return when {
+            gb >= 1.0 -> "%.1f GB".format(gb)
+            bytes >= 1024 * 1024 -> "%d MB".format(bytes / (1024 * 1024))
+            bytes >= 1024 -> "%d KB".format(bytes / 1024)
+            else -> "$bytes B"
+        }
+    }
 }

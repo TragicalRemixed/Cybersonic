@@ -247,6 +247,7 @@ class MainActivity : ComponentActivity(), ImageLoaderFactory {
                                             onClose = { selectedTab = 0 },
                                             cacheSizeGb = appSettings.cacheSizeGb,
                                             onCacheSizeChange = { gb -> appSettings.cacheSizeGb = gb },
+                                            vaultStats = state.vaultStats,
                                         )
                                     }
                                 }
