@@ -199,7 +199,7 @@ class DownloadTracker(context: Context) {
         completed.forEach { download ->
             val key = download.request.customCacheKey ?: download.request.uri.toString()
             runCatching {
-                cache.getContentMetadata(key)?.let { bytes += it.totalLength }
+                cache.getContentMetadata(key)?.let { bytes += it.contentLength }
             }
         }
 
