@@ -1,7 +1,9 @@
-// LibraryScreen.kt — v0.2.1
+// LibraryScreen.kt — v0.3.0
 // v0.1.1: removed — search bar deleted per product decision; albums-only wall
 // v0.2.0: FilterSortBar — sort by alphabet / total plays / release date
 // v0.2.1: fix — full-file clean paste; wall uses state.albums (full library, not recent page)
+// v0.3.0: FILTER — "All albums" / "Downloaded only" toggle in the bar; downloaded =
+//         album whose tracks are all completed in the vault
 package com.flames.flamecast.ui.screens
 
 import androidx.compose.foundation.clickable
@@ -35,11 +37,18 @@ fun LibraryScreen(
     onAlbumClick: (Album) -> Unit,
 ) {
     var sortMode by rememberSaveable { mutableStateOf(SortOption.ALPHABETICAL) }
+    var filter by rememberSaveable { mutableStateOf(AlbumFilter.ALL) }
 
     val gridState = rememberLazyGridState()
-    LaunchedEffect(sortMode) {
+    LaunchedEffect(sortMode, filter) {
         gridState.animateScrollToItem(0)
     }
+
+    // Downloaded = every queued track completed (same rule the VAULT button uses).
+    val downloadedIds = state.downloads.values
+        .filter { it.tracksQueued > 0 && it.tracksDownloaded >= it.tracksQueued }
+        .map { it.id }
+        .toSet()
 
     Column(Modifier.fillMaxSize()) {
         FilterSortBar(
@@ -50,6 +59,9 @@ fun LibraryScreen(
                 SortOption.RELEASE_DATE,
             ),
             onSelected = { sortMode = it },
+            filter = filter,
+            filterOptions = listOf(AlbumFilter.ALL, AlbumFilter.DOWNLOADED),
+            onFilterSelected = { filter = it },
         )
 
         if (state.error != null) {
@@ -60,17 +72,23 @@ fun LibraryScreen(
             )
         }
 
-        if (state.albums.isNotEmpty()) {
+        // Apply the filter, then the sort.
+        val visible = when (filter) {
+            AlbumFilter.ALL -> state.albums
+            AlbumFilter.DOWNLOADED -> state.albums.filter { it.id in downloadedIds }
+        }
+
+        if (visible.isNotEmpty()) {
             val sorted = when (sortMode) {
                 SortOption.ALPHABETICAL ->
-                    state.albums.sortedBy { it.name.lowercase() }
+                    visible.sortedBy { it.name.lowercase() }
                 SortOption.TOTAL_PLAYS ->
-                    state.albums.sortedWith(
+                    visible.sortedWith(
                         compareByDescending<Album> { it.playCount ?: 0L }
                             .thenBy { it.name.lowercase() },
                     )
                 SortOption.RELEASE_DATE ->
-                    state.albums.sortedWith(
+                    visible.sortedWith(
                         compareByDescending<Album> { it.releaseDate?.year ?: it.year ?: 0 }
                             .thenBy { it.name.lowercase() },
                     )
@@ -83,6 +101,12 @@ fun LibraryScreen(
                     AlbumCell(album, coverUrl, onAlbumClick)
                 }
             }
+        } else if (filter == AlbumFilter.DOWNLOADED) {
+            Text(
+                "No downloaded albums yet — tap VAULT on an album's page.",
+                modifier = Modifier.padding(16.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else if (!state.isLoading) {
             Text("No albums yet — check server settings", modifier = Modifier.padding(16.dp))
         }
