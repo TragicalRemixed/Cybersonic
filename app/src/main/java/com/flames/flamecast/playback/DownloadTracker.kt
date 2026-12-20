@@ -173,8 +173,11 @@ class DownloadTracker(context: Context) {
 
     /**
      * Settings telemetry: how many albums are vaulted and how many bytes they
-     * occupy on disk. Sized from the cache's own content metadata per key —
-     * the same bytes the SimpleCache actually holds (no estimating).
+     * occupy on disk. Size = actual file bytes of the vault folder: the files
+     * on disk ARE the truth (the SimpleCache metadata API shifts between
+     * media3 versions). Downloads and stream-cache share the folder, so this
+     * measures everything the cache holds — including streamed tracks that
+     * are not part of any vaulted album. Label it "cache", not "downloads".
      */
     fun vaultStats(): VaultStats {
         val completed = mutableListOf<Download>()
@@ -194,14 +197,11 @@ class DownloadTracker(context: Context) {
             .filter { it.isNotEmpty() }
             .toSet()
 
-        var bytes = 0L
-        val cache = PlaybackCache.get(appCtx)
-        completed.forEach { download ->
-            val key = download.request.customCacheKey ?: download.request.uri.toString()
-            runCatching {
-                cache.getContentMetadata(key)?.let { bytes += it.contentLength }
-            }
-        }
+        // Sum of the cache dir on disk — simple, version-proof.
+        val cacheDir = java.io.File(appCtx.filesDir, "playback_cache")
+        val bytes = cacheDir.walkTopDown()
+            .filter { it.isFile }
+            .sumOf { it.length() }
 
         return VaultStats(albums = albums.size, bytes = bytes)
     }

@@ -124,7 +124,9 @@ fun SettingsScreen(
 
 /** Vault totals row: informational twin of the cache size row.
  *  Icon + label on the left, "N albums / X GB" value on the right — tappable-looking
- *  text but NOT interactive (it's a readout, not a setting). */
+ *  text but NOT interactive (it's a readout, not a setting).
+ *  NOTE: the byte figure measures the whole offline cache folder (vaulted
+ *  downloads + stream cache share it) — labeled "Offline storage" to stay honest. */
 @Composable
 private fun VaultStatsRow(stats: com.flames.flamecast.playback.VaultStats) {
     Row(
@@ -134,13 +136,13 @@ private fun VaultStatsRow(stats: com.flames.flamecast.playback.VaultStats) {
     ) {
         Icon(
             Icons.Filled.Storage,
-            contentDescription = "Vault",
+            contentDescription = "Offline storage",
             tint = MaterialTheme.colorScheme.tertiary,
         )
         Column(Modifier.weight(1f)) {
-            Text("Vaulted downloads", style = MaterialTheme.typography.bodyLarge)
+            Text("Offline storage", style = MaterialTheme.typography.bodyLarge)
             Text(
-                "Permanent downloads kept on this device.",
+                "Vaulted albums and cached songs on this device.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
